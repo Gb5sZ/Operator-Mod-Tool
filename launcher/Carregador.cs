@@ -6,6 +6,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 
+using static OperatorModTool.Lingua;
+
 namespace OperatorModTool
 {
     /// MelonLoader: baixado da pagina oficial dele, mais o gerador (Cpp2IL) publicado pela equipe.
@@ -51,11 +53,11 @@ namespace OperatorModTool
         public static void Garantir(Jogo j, CarregadorInfo info, Andamento diz)
         {
             if (Pronto(j)) return;
-            if (Directory.Exists(j.Em("BepInEx"))) throw new Aviso("Já existe outro carregador de mods (BepInEx) na pasta do jogo. Dois juntos travam o jogo, então nada foi alterado.");
+            if (Directory.Exists(j.Em("BepInEx"))) throw new Aviso(T("Já existe outro carregador de mods (BepInEx) na pasta do jogo. Dois juntos travam o jogo, então nada foi alterado.", "There is already another mod loader (BepInEx) in the game folder. Two at once crash the game, so nothing was changed."));
             if (Directory.Exists(Pasta(j)) && !Nosso(j))
-                throw new Aviso("Já existe um MelonLoader neste jogo, mas ele está incompleto, antigo ou nunca abriu com o OPERATOR. Nada foi alterado.\nPara trocar pelo da equipe, use Mais > Reinstalar o MelonLoader.");
+                throw new Aviso(T("Já existe um MelonLoader neste jogo, mas ele está incompleto, antigo ou nunca abriu com o OPERATOR. Nada foi alterado.\nPara trocar pelo da equipe, use Mais > Reinstalar o MelonLoader.", "This game already has a MelonLoader, but it is incomplete, outdated or never ran with OPERATOR. Nothing was changed.\nTo replace it with the team's, use More > Reinstall MelonLoader."));
             if (!Directory.Exists(Pasta(j)) && File.Exists(Ligador(j)))
-                throw new Aviso("Já existe um winhttp.dll de outro programa na pasta do jogo. Nada foi alterado.");
+                throw new Aviso(T("Já existe um winhttp.dll de outro programa na pasta do jogo. Nada foi alterado.", "There is already a winhttp.dll from another program in the game folder. Nothing was changed."));
             Instalar(j, info, diz);
         }
 
@@ -63,8 +65,8 @@ namespace OperatorModTool
         public static void Instalar(Jogo j, CarregadorInfo info, Andamento diz)
         {
             j.ExigirFechado();
-            var zips = info.partes.Select(p => Rede.Trazer(p, "o MelonLoader", diz)).ToList();
-            diz("Instalando o MelonLoader " + info.versao + "...", -1);
+            var zips = info.partes.Select(p => Rede.Trazer(p, T("o MelonLoader", "MelonLoader"), diz)).ToList();
+            diz(T("Instalando o MelonLoader ", "Installing MelonLoader ") + info.versao + "...", -1);
             string t = j.Em("_carregador_temp"), velho = j.Em("_carregador_antigo");
             Apagar(t); Apagar(velho);
             try
@@ -72,7 +74,7 @@ namespace OperatorModTool
                 foreach (var z in zips) Extrair(z, t);
                 string w = Path.Combine(t, "winhttp.dll"), ml = Path.Combine(t, "MelonLoader");
                 if (!File.Exists(w) || !File.Exists(Path.Combine(ml, "net6", "MelonLoader.dll")))
-                    throw new Aviso("Faltou arquivo do MelonLoader depois de extrair. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise a equipe.");
+                    throw new Aviso(T("Faltou arquivo do MelonLoader depois de extrair. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise a equipe.", "A MelonLoader file is missing after extraction. It is almost always the antivirus.\nOpen its protection history, note the threat name and tell the team."));
                 File.WriteAllText(Path.Combine(ml, Marca), Motor.Sha(w).ToUpperInvariant());
                 j.ExigirFechado();
                 if (File.Exists(Ligador(j))) File.Delete(Ligador(j));
@@ -91,7 +93,7 @@ namespace OperatorModTool
                 foreach (var e in z.Entries)
                 {
                     string f = Path.GetFullPath(Path.Combine(para, e.FullName.Replace('\\', '/')));
-                    if (!f.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) throw new Aviso("O pacote do carregador é inválido.");
+                    if (!f.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) throw new Aviso(T("O pacote do carregador é inválido.", "The loader package is invalid."));
                     if (e.FullName.EndsWith("/") || e.FullName.EndsWith("\\")) { Directory.CreateDirectory(f); continue; }
                     Directory.CreateDirectory(Path.GetDirectoryName(f));
                     e.ExtractToFile(f, true);

@@ -29,14 +29,13 @@
    "tipo": "dll",
    "arquivo": "Aliados.dll",
    "descricao": "Trate, arraste e reviva aliados abatidos no co-op. X puxa, V trata e revive, J vira o corpo, Home esconde a interface.",
-   "partes": [
-    {
-     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/aliados-1.6.0/Aliados.dll",
-     "sha256": "91e6bac958c6180bf16e3b6d390b9075dbe00e49a17bb80dcdb8ae6172641eb9",
-     "tam": 800768
-    }
-   ],
-   "novidades": "o corpo dos abatidos aparece no replay."
+   "partes": [],
+   "novidades": "o corpo dos abatidos aparece no replay.",
+   "antigas": {
+    "91e6bac958c6180bf16e3b6d390b9075dbe00e49a17bb80dcdb8ae6172641eb9": "1.6.0"
+   },
+   "descricaoEn": "Treat, drag and revive downed teammates in co-op. X drags, V treats and revives, J turns the body over, Home hides the interface.",
+   "novidadesEn": "downed bodies show up in replays."
   },
   {
    "id": "ia",
@@ -46,14 +45,13 @@
    "tipo": "dll",
    "arquivo": "OperatorAI.dll",
    "descricao": "Inimigos mais espertos: usam cobertura, flanqueiam, dão fogo de apoio, recuam quando a moral cai e se ofuscam com a lanterna.",
-   "partes": [
-    {
-     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/ia-0.9.0/OperatorAI.dll",
-     "sha256": "2d1a072476d8fa89031fe54191166697412b2d1bc1ad4ebc56ee7261fb58015b",
-     "tam": 83968
-    }
-   ],
-   "novidades": ""
+   "partes": [],
+   "novidades": "",
+   "antigas": {
+    "2d1a072476d8fa89031fe54191166697412b2d1bc1ad4ebc56ee7261fb58015b": "0.9.0"
+   },
+   "nomeEn": "AI Mod",
+   "descricaoEn": "Smarter enemies: they use cover, flank, lay down supporting fire, fall back when morale drops and get blinded by flashlights."
   },
   {
    "id": "strobe",
@@ -63,14 +61,14 @@
    "tipo": "dll",
    "arquivo": "OperatorStrobe.dll",
    "descricao": "A tecla L faz a lanterna piscar rápido. Atenção: luz piscando pode causar crises em quem tem epilepsia fotossensível.",
-   "partes": [
-    {
-     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/strobe-0.3.0/OperatorStrobe.dll",
-     "sha256": "48008fd2fe86c7f6cd4fd0bfa94acc2c1a82aaa271e646737223c8274de57917",
-     "tam": 23040
-    }
-   ],
-   "novidades": "o strobe aparece no replay."
+   "partes": [],
+   "novidades": "o strobe aparece no replay.",
+   "antigas": {
+    "48008fd2fe86c7f6cd4fd0bfa94acc2c1a82aaa271e646737223c8274de57917": "0.3.0"
+   },
+   "nomeEn": "Flashlight Strobe",
+   "descricaoEn": "The L key makes the flashlight blink fast. Warning: flashing light can trigger seizures in people with photosensitive epilepsy.",
+   "novidadesEn": "the strobe shows up in replays."
   },
   {
    "id": "ia2",
@@ -80,14 +78,13 @@
    "tipo": "dll",
    "arquivo": "OperatorIA2.dll",
    "descricao": "Acrescenta o fuzil IA2 como arma nova, na parede de armas, logo acima do SCAR (MK16).",
-   "partes": [
-    {
-     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/ia2-0.1.0/OperatorIA2.dll",
-     "sha256": "a9b69a3a30314fafd5c0d0e50da9575e696086b4ec940d1472f793d11dc8bbdc",
-     "tam": 11245056
-    }
-   ],
-   "novidades": ""
+   "partes": [],
+   "novidades": "",
+   "antigas": {
+    "a9b69a3a30314fafd5c0d0e50da9575e696086b4ec940d1472f793d11dc8bbdc": "0.1.0"
+   },
+   "nomeEn": "IMBEL IA2 5.56 Rifle",
+   "descricaoEn": "Adds the IA2 rifle as a new weapon, on the weapon wall, right above the SCAR (MK16)."
   },
   {
    "id": "brasileb",
@@ -96,19 +93,10 @@
    "versao": "1.9",
    "tipo": "brasileb",
    "descricao": "Camuflagens, coturnos e patches do EB, CFN e FAB, mais itens da ONU. Tudo entra como opção nova. Precisa de 2 GB livres.",
-   "partes": [
-    {
-     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/brasileb-1.9/brasileb-dados-1.9.zip",
-     "sha256": "acb010ecd6326722febba700bdc4594a41aa788f6ea08ed3e464ffac6a21e0b7",
-     "tam": 349272761
-    },
-    {
-     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/brasileb-1.9/brasileb-indice-1.9.zip",
-     "sha256": "e2a6aabebc6c6765a39b61360f77d3e30c1ae2667615cc596f6cd320df40a8db",
-     "tam": 28440
-    }
-   ],
-   "novidades": "22 escudos de OMs no EB DOM e arco MALDITA no EB Semicircular."
+   "partes": [],
+   "novidades": "22 escudos de OMs no EB DOM e arco MALDITA no EB Semicircular.",
+   "descricaoEn": "Brazilian Army, Marines and Air Force camos, boots and patches, plus UN items. Everything is added as a new option. Needs 2 GB free.",
+   "novidadesEn": "22 unit patches on EB DOM and the MALDITA tab on EB Semicircular."
   }
  ]
 }

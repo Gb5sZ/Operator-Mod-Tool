@@ -8,6 +8,8 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
 
+using static OperatorModTool.Lingua;
+
 namespace OperatorModTool
 {
     public static class BrasilEB
@@ -20,7 +22,7 @@ namespace OperatorModTool
         static string Lista(Jogo j) { return Path.Combine(Copia(j), "instalado.tsv"); }
         static string Junto(string raiz, string rel)
         {
-            if (rel.Contains("..") || Path.IsPathRooted(rel) || rel.Contains(":")) throw new Aviso("O pacote Brasil EB tem um caminho inválido.");
+            if (rel.Contains("..") || Path.IsPathRooted(rel) || rel.Contains(":")) throw new Aviso(T("O pacote Brasil EB tem um caminho inválido.", "The Brasil EB package has an invalid path."));
             return Path.Combine(raiz, rel.Replace('/', Path.DirectorySeparatorChar));
         }
 
@@ -57,13 +59,14 @@ namespace OperatorModTool
                   _e[i >= 0 ? n.Substring(i + 6) : n] = e;
               } } }
             public ZipArchiveEntry Pega(string nome)
-            { ZipArchiveEntry e; if (!_e.TryGetValue(nome, out e)) throw new Aviso("O pacote Brasil EB está incompleto (" + nome + "). Nada foi alterado."); return e; }
+            { ZipArchiveEntry e; if (!_e.TryGetValue(nome, out e)) throw new Aviso(T("O pacote Brasil EB está incompleto (", "The Brasil EB package is incomplete (") + nome + T("). Nada foi alterado.", "). Nothing was changed.")); return e; }
             public string[] Linhas(string nome) { using (var r = new StreamReader(Pega(nome).Open())) return r.ReadToEnd().Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries); }
             public void Dispose() { foreach (var z in _z) z.Dispose(); }
         }
 
         static Pacote Abrir(ModInfo m, Andamento diz)
         {
+            if (m.SemArquivo) throw new Aviso(T("Arraste o ZIP do ", "Drag the ZIP for ") + m.nome + T(" para a janela do programa.", " into this program's window."));
             int i = 0;
             return new Pacote(m.partes.Select(p => Rede.Trazer(p, m.nome + (m.partes.Count > 1 ? " (" + ++i + "/" + m.partes.Count + ")" : ""), diz)).ToList());
         }
@@ -75,7 +78,7 @@ namespace OperatorModTool
             string D = Dados(j), BK = Copia(j), M = Lista(j), TMP = j.Em("_BrasilEB_temp");
             var L = pac.Linhas("lista.tsv").Select(l => l.Split('\t'))
                 .Select(c => new Item { Dif = c[0], Dest = c[1], Tipo = c[2], Mod = c[3], Fonte = c[4], Modo = c[5], Orig = c[6] }).ToList();
-            foreach (var x in L) if (!Regex.IsMatch(x.Dif, @"^[A-Za-z0-9]+\.dat$")) throw new Aviso("O pacote Brasil EB tem um item inválido.");
+            foreach (var x in L) if (!Regex.IsMatch(x.Dif, @"^[A-Za-z0-9]+\.dat$")) throw new Aviso(T("O pacote Brasil EB tem um item inválido.", "The Brasil EB package has an invalid item."));
 
             // o que uma versao anterior deixou no jogo; os originais dela estao no backup
             bool sobe = File.Exists(M);
@@ -91,20 +94,20 @@ namespace OperatorModTool
             var fontes = new HashSet<string>(StringComparer.OrdinalIgnoreCase); int n = 0;
             foreach (var x in L)
             {
-                diz("Brasil EB: conferindo a versão do jogo...", 0.2 * n++ / L.Count);
+                diz(T("Brasil EB: conferindo a versão do jogo...", "Brasil EB: checking the game version..."), 0.2 * n++ / L.Count);
                 if (!fontes.Add(x.Fonte)) continue;
                 string f = original(x.Fonte);
                 if (!File.Exists(f) || Motor.Sha(f) != x.Orig)
-                    throw new Aviso("O arquivo " + x.Fonte + " não é o original da versão que o Brasil EB usa. Ou o jogo atualizou, ou já tem outro mod.\n"
-                        + "Remova o Brasil EB aqui, se ele já estava instalado. Depois, na Steam: Propriedades > Arquivos instalados > Verificar integridade. Então instale de novo.\n"
-                        + "Se continuar, o mod precisa ser refeito para a versão nova. Nada foi alterado.");
+                    throw new Aviso(T("O arquivo ", "The file ") + x.Fonte + T(" não é o original da versão que o Brasil EB usa. Ou o jogo atualizou, ou já tem outro mod.\n", " is not the original from the version Brasil EB uses. Either the game updated or another mod is installed.\n")
+                        + T("Remova o Brasil EB aqui, se ele já estava instalado. Depois, na Steam: Propriedades > Arquivos instalados > Verificar integridade. Então instale de novo.\n", "Remove Brasil EB here, if it was installed. Then, in Steam: Properties > Installed Files > Verify integrity. Then install again.\n")
+                        + T("Se continuar, o mod precisa ser refeito para a versão nova. Nada foi alterado.", "If it keeps happening, the mod has to be rebuilt for the new version. Nothing was changed."));
             }
             foreach (var x in L)
             {
                 string hj = agora(x.Dest); x.Ok = hj == x.Mod;
                 Velho a;
                 if (x.Tipo == "novo" && hj != "" && !x.Ok && !(antes.TryGetValue(x.Dest, out a) && Tem(a.Mod, hj)))
-                    throw new Aviso("Já existe um arquivo diferente em " + x.Dest + ". Nada foi alterado.");
+                    throw new Aviso(T("Já existe um arquivo diferente em ", "There is already a different file at ") + x.Dest + T(". Nada foi alterado.", ". Nothing was changed."));
             }
             var dest = new HashSet<string>(L.Select(x => x.Dest), StringComparer.OrdinalIgnoreCase);
             var sobra = antes.Values.Where(v => !dest.Contains(v.Dest)).ToList();
@@ -123,7 +126,7 @@ namespace OperatorModTool
                 File.WriteAllLines(M, w);
             };
             if (sobe && faz.Count == 0 && sobra.Count == 0) { grava(false); File.WriteAllText(Path.Combine(BK, "versao.txt"), versao); return; }
-            if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(j.Raiz))).AvailableFreeSpace < 2L << 30) throw new Aviso("Precisa de 2 GB livres no disco do jogo. Nada foi alterado.");
+            if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(j.Raiz))).AvailableFreeSpace < 2L << 30) throw new Aviso(T("Precisa de 2 GB livres no disco do jogo. Nada foi alterado.", "You need 2 GB free on the game's drive. Nothing was changed."));
 
             try
             {
@@ -133,11 +136,11 @@ namespace OperatorModTool
                 n = 0;
                 foreach (var x in faz)
                 {
-                    diz("Brasil EB: montando os arquivos, " + (n + 1) + " de " + faz.Count, 0.2 + 0.6 * n++ / faz.Count);
+                    diz(T("Brasil EB: montando os arquivos, ", "Brasil EB: building files, ") + (n + 1) + T(" de ", " of ") + faz.Count, 0.2 + 0.6 * n++ / faz.Count);
                     string dif = Path.Combine(TMP, "entrada.tmp"), t = Path.Combine(TMP, x.Dif);
                     pac.Pega(x.Dif).ExtractToFile(dif, true);
                     Motor.Aplica(original(x.Fonte), x.Modo, dif, t);
-                    if (Motor.Sha(t) != x.Mod) throw new Aviso("A conferência de " + x.Dest + " falhou. Nada foi alterado.");
+                    if (Motor.Sha(t) != x.Mod) throw new Aviso(T("A conferência de ", "The check of ") + x.Dest + T(" falhou. Nada foi alterado.", " failed. Nothing was changed."));
                 }
                 // 3. backup dos originais
                 j.ExigirFechado();
@@ -145,12 +148,12 @@ namespace OperatorModTool
                 n = 0;
                 foreach (var x in L)
                 {
-                    diz("Brasil EB: guardando os originais...", 0.8 + 0.1 * n++ / L.Count);
+                    diz(T("Brasil EB: guardando os originais...", "Brasil EB: backing up the originals..."), 0.8 + 0.1 * n++ / L.Count);
                     if (x.Tipo != "troca") continue;
                     string o = Junto(BK, x.Dest);
                     if (File.Exists(o) && Motor.Sha(o) == x.Orig) continue;
                     Copiar(Junto(D, x.Dest), o);
-                    if (Motor.Sha(o) != x.Orig) throw new Aviso("O backup de " + x.Dest + " falhou. O jogo não foi alterado.");
+                    if (Motor.Sha(o) != x.Orig) throw new Aviso(T("O backup de ", "The backup of ") + x.Dest + T(" falhou. O jogo não foi alterado.", " failed. The game was not changed."));
                 }
                 grava(true);
                 // 4. trocar
@@ -159,22 +162,22 @@ namespace OperatorModTool
                     n = 0;
                     foreach (var x in faz)
                     {
-                        diz("Brasil EB: instalando...", 0.9 + 0.1 * n++ / faz.Count);
+                        diz(T("Brasil EB: instalando...", "Brasil EB: installing..."), 0.9 + 0.1 * n++ / faz.Count);
                         string a = Junto(D, x.Dest);
                         Copiar(Path.Combine(TMP, x.Dif), a);
-                        if (Motor.Sha(a) != x.Mod) throw new IOException("cópia falhou: " + x.Dest);
+                        if (Motor.Sha(a) != x.Mod) throw new IOException(T("cópia falhou: ", "copy failed: ") + x.Dest);
                     }
                     foreach (var v in sobra)
                     {
                         string a = Junto(D, v.Dest);
                         if (!Tem(v.Mod, agora(v.Dest))) continue;
-                        if (v.Tipo == "troca") { Copiar(Junto(BK, v.Dest), a); if (Motor.Sha(a) != v.Orig) throw new IOException("cópia falhou: " + v.Dest); }
+                        if (v.Tipo == "troca") { Copiar(Junto(BK, v.Dest), a); if (Motor.Sha(a) != v.Orig) throw new IOException(T("cópia falhou: ", "copy failed: ") + v.Dest); }
                         else File.Delete(a);
                     }
                 }
                 catch (Exception e)
                 {
-                    diz("Deu erro no meio, desfazendo...", -1);
+                    diz(T("Deu erro no meio, desfazendo...", "Something failed halfway, undoing..."), -1);
                     int ruim = 0;
                     foreach (var v in L.Select(x => new Velho { Dest = x.Dest, Tipo = x.Tipo, Orig = x.Orig }).Concat(sobra))
                         try
@@ -184,9 +187,9 @@ namespace OperatorModTool
                             else if (File.Exists(a)) File.Delete(a);
                         }
                         catch { ruim++; }
-                    if (ruim > 0) throw new Aviso("A instalação falhou e " + ruim + " arquivo(s) não voltaram ao original.\nFeche o jogo e outros programas que usem a pasta dele e clique em Remover no Brasil EB para terminar.\n(" + e.Message + ")");
+                    if (ruim > 0) throw new Aviso(T("A instalação falhou e ", "The installation failed and ") + ruim + T(" arquivo(s) não voltaram ao original.\nFeche o jogo e outros programas que usem a pasta dele e clique em Remover no Brasil EB para terminar.\n(", " file(s) did not return to the original.\nClose the game and any program using its folder, then click Remove on Brasil EB to finish.\n(") + e.Message + ")");
                     Directory.Move(BK, BK + "-incompleto-" + Hora());
-                    throw new Aviso("A instalação falhou e o jogo voltou ao original, sem o Brasil EB.\nFeche outros programas que usem a pasta do jogo e tente de novo.\n(" + e.Message + ")");
+                    throw new Aviso(T("A instalação falhou e o jogo voltou ao original, sem o Brasil EB.\nFeche outros programas que usem a pasta do jogo e tente de novo.\n(", "The installation failed and the game went back to the original, without Brasil EB.\nClose other programs using the game folder and try again.\n(") + e.Message + ")");
                 }
                 grava(false);
                 File.WriteAllText(Path.Combine(BK, "versao.txt"), versao);
@@ -196,21 +199,21 @@ namespace OperatorModTool
 
         public static void Remover(Jogo j, Andamento diz)
         {
-            if (!File.Exists(Lista(j))) throw new Aviso("O Brasil EB não está instalado.");
+            if (!File.Exists(Lista(j))) throw new Aviso(T("O Brasil EB não está instalado.", "Brasil EB is not installed."));
             string D = Dados(j), BK = Copia(j); int pulou = 0, n = 0;
             var tudo = LerInstalado(j);
             foreach (var v in tudo)
             {
-                diz("Removendo o Brasil EB...", (double)n++ / tudo.Count);
+                diz(T("Removendo o Brasil EB...", "Removing Brasil EB..."), (double)n++ / tudo.Count);
                 string a = Junto(D, v.Dest);
                 if (v.Tipo == "novo") { if (File.Exists(a) && Tem(v.Mod, Motor.Sha(a))) File.Delete(a); continue; }
                 if (File.Exists(a)) { string s = Motor.Sha(a); if (!Tem(v.Mod, s)) { if (s != v.Orig) pulou++; continue; } }
                 string o = Junto(BK, v.Dest);
-                if (!File.Exists(o) || Motor.Sha(o) != v.Orig) throw new Aviso("O backup de " + v.Dest + " está danificado.\nNa Steam, use Propriedades > Arquivos instalados > Verificar integridade.");
+                if (!File.Exists(o) || Motor.Sha(o) != v.Orig) throw new Aviso(T("O backup de ", "The backup of ") + v.Dest + T(" está danificado.\nNa Steam, use Propriedades > Arquivos instalados > Verificar integridade.", " is damaged.\nIn Steam, use Properties > Installed Files > Verify integrity."));
                 Copiar(o, a);
             }
             Directory.Move(BK, BK + "-usado-" + Hora());
-            if (pulou > 0) throw new Aviso("O Brasil EB foi removido, mas não mexi em " + pulou + " arquivo(s) que o jogo atualizou.\nSe algo parecer errado, na Steam use Propriedades > Arquivos instalados > Verificar integridade.");
+            if (pulou > 0) throw new Aviso(T("O Brasil EB foi removido, mas não mexi em ", "Brasil EB was removed, but I left alone ") + pulou + T(" arquivo(s) que o jogo atualizou.\nSe algo parecer errado, na Steam use Propriedades > Arquivos instalados > Verificar integridade.", " file(s) the game had updated.\nIf something looks wrong, in Steam use Properties > Installed Files > Verify integrity."));
         }
 
         /// Libera missoes e itens de desafio. Guarda uma copia dos saves antes.
@@ -218,7 +221,7 @@ namespace OperatorModTool
         {
             j.ExigirFechado();
             saves = saves ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "VECTOR INTERACTIVE", "OPERATOR", "Saves");
-            if (!Directory.Exists(saves)) throw new Aviso("Abra o OPERATOR uma vez, entre no menu, feche e tente de novo.");
+            if (!Directory.Exists(saves)) throw new Aviso(T("Abra o OPERATOR uma vez, entre no menu, feche e tente de novo.", "Open OPERATOR once, reach the menu, close it and try again."));
             using (var pac = Abrir(m, diz))
             {
                 string b = saves + "-backup-" + Hora();

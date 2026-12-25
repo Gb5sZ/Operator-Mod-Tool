@@ -89,7 +89,10 @@ def main():
     if len(sys.argv) < 6:
         sys.exit(__doc__)
     mid, versao, pacote, base, saida = sys.argv[1:6]
-    novidades = " ".join((sys.argv[6] if len(sys.argv) > 6 else "").split())[:300]
+    # novidade em portugues; uma linha comecando com "EN:" vai para quem usa em ingles
+    linhas = (sys.argv[6] if len(sys.argv) > 6 else "").splitlines()
+    novidades = " ".join(" ".join(l for l in linhas if not l.strip().upper().startswith("EN:")).split())[:300]
+    ingles = " ".join(" ".join(l.strip()[3:] for l in linhas if l.strip().upper().startswith("EN:")).split())[:300]
     if not re.fullmatch(r"\d+(\.\d+){1,3}", versao):
         erro("versao invalida: " + versao)
     c = json.load(open(CATALOGO, encoding="utf-8"))
@@ -103,6 +106,9 @@ def main():
     if m["tipo"] == "dll" and m.get("partes") and m["partes"][0]["sha256"] != novas[0]["sha256"]:
         m.setdefault("antigas", {})[m["partes"][0]["sha256"]] = m["versao"]
     m["partes"], m["versao"], m["novidades"] = novas, versao, novidades
+    m.pop("novidadesEn", None)
+    if ingles:
+        m["novidadesEn"] = ingles
     with open(CATALOGO, "w", encoding="utf-8", newline="\n") as f:
         json.dump(c, f, ensure_ascii=False, indent=1)
         f.write("\n")

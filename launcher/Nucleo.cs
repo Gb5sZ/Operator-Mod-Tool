@@ -14,6 +14,8 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
+using static OperatorModTool.Lingua;
+
 namespace OperatorModTool
 {
     /// Problema esperado, com texto pronto para a pessoa ler.
@@ -33,11 +35,16 @@ namespace OperatorModTool
         public string versao { get; set; }
         public string descricao { get; set; }
         public string novidades { get; set; }
+        public string nomeEn { get; set; }
+        public string descricaoEn { get; set; }
+        public string novidadesEn { get; set; }
         public string tipo { get; set; }                // "dll" ou "brasileb"
         public string arquivo { get; set; }             // nome do .dll em Mods
         public List<Parte> partes { get; set; }
         public Dictionary<string, string> antigas { get; set; }     // sha256 -> versao, para dizer qual esta instalada
-        public long Tamanho { get { return partes.Sum(p => p.tam); } }
+        /// Mod conhecido, mas sem arquivo ainda: a pessoa precisa trazer o ZIP.
+        [ScriptIgnore] public bool SemArquivo { get { return partes.Count == 0; } }
+        [ScriptIgnore] public long Tamanho { get { return partes.Sum(p => p.tam); } }
     }
 
     public class CarregadorInfo { public string versao { get; set; } public List<Parte> partes { get; set; } }
@@ -61,17 +68,23 @@ namespace OperatorModTool
         {
             Catalogo c;
             try { c = new JavaScriptSerializer { MaxJsonLength = 8 << 20 }.Deserialize<Catalogo>(texto); }
-            catch (Exception) { throw new Aviso("A lista de mods veio com defeito. Tente de novo em alguns minutos."); }
-            if (c == null || c.mods == null || c.carregador == null || c.carregador.partes == null) throw new Aviso("A lista de mods veio incompleta. Tente de novo em alguns minutos.");
-            if (c.formato > 1) throw new Aviso("Esta versão do Operator Mod Tool é antiga demais para a lista atual. Baixe a nova em " + Pagina);
+            catch (Exception) { throw new Aviso(T("A lista de mods veio com defeito. Tente de novo em alguns minutos.", "The mod list arrived damaged. Try again in a few minutes.")); }
+            if (c == null || c.mods == null || c.carregador == null || c.carregador.partes == null) throw new Aviso(T("A lista de mods veio incompleta. Tente de novo em alguns minutos.", "The mod list arrived incomplete. Try again in a few minutes."));
+            if (c.formato > 1) throw new Aviso(T("Esta versão do Operator Mod Tool é antiga demais para a lista atual. Baixe a nova em ", "This version of Operator Mod Tool is too old for the current list. Get the new one at ") + Pagina);
             foreach (var p in c.carregador.partes) Confere(p);
-            c.mods.RemoveAll(m => m == null || m.partes == null || m.partes.Count == 0);        // anunciado, mas ainda sem release
+            c.mods.RemoveAll(m => m == null);
+            foreach (var m in c.mods)
+            {
+                if (m.partes == null) m.partes = new List<Parte>();
+                if (Pt) continue;
+                m.nome = m.nomeEn ?? m.nome; m.descricao = m.descricaoEn ?? m.descricao; m.novidades = m.novidadesEn;
+            }
             var ids = new HashSet<string>(); var nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var m in c.mods)
             {
                 if (!Regex.IsMatch(m.id ?? "", "^[a-z0-9-]{1,40}$") || !ids.Add(m.id)
-                    || !Regex.IsMatch(m.versao ?? "", @"^\d+(\.\d+){1,3}$") || string.IsNullOrEmpty(m.nome)) throw new Aviso("A lista de mods tem um item inválido.");
-                if (m.tipo == "dll" && (!Regex.IsMatch(m.arquivo ?? "", @"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}\.dll$") || m.partes.Count != 1 || !nomes.Add(m.arquivo))) throw new Aviso("A lista de mods tem um item inválido.");
+                    || !Regex.IsMatch(m.versao ?? "", @"^\d+(\.\d+){1,3}$") || string.IsNullOrEmpty(m.nome)) throw new Aviso(T("A lista de mods tem um item inválido.", "The mod list has an invalid item."));
+                if (m.tipo == "dll" && (!Regex.IsMatch(m.arquivo ?? "", @"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}\.dll$") || m.partes.Count > 1 || !nomes.Add(m.arquivo))) throw new Aviso(T("A lista de mods tem um item inválido.", "The mod list has an invalid item."));
                 foreach (var p in m.partes) Confere(p);
             }
             c.mods.RemoveAll(m => m.tipo != "dll" && m.tipo != "brasileb");       // tipo de uma versao futura
@@ -82,7 +95,7 @@ namespace OperatorModTool
         {
             p.sha256 = (p.sha256 ?? "").ToLowerInvariant();
             if (!Regex.IsMatch(p.sha256, "^[a-f0-9]{64}$") || p.tam <= 0 || (Teste == null && !(p.url ?? "").StartsWith("https://github.com/", StringComparison.Ordinal)))
-                throw new Aviso("A lista de mods tem um endereço inválido.");
+                throw new Aviso(T("A lista de mods tem um endereço inválido.", "The mod list has an invalid address."));
         }
 
         public static Catalogo Buscar(out bool guardado)
@@ -110,7 +123,7 @@ namespace OperatorModTool
                 var a = c.mods[i];
                 if (new Version(m.versao) < new Version(a.versao)) { Lembra(a, m); continue; }
                 Lembra(m, a);
-                if (string.IsNullOrEmpty(m.descricao)) m.descricao = a.descricao;
+                m.nome = a.nome; m.descricao = a.descricao;                 // no idioma de agora
                 if (string.IsNullOrEmpty(m.novidades) && m.versao == a.versao) m.novidades = a.novidades;
                 c.mods[i] = m;
             }
@@ -119,9 +132,9 @@ namespace OperatorModTool
 
         static void Lembra(ModInfo novo, ModInfo velho)
         {
-            if (novo.tipo != "dll" || velho.tipo != "dll" || velho.versao == novo.versao) return;
+            if (novo.tipo != "dll" || velho.tipo != "dll") return;
             if (novo.antigas == null) novo.antigas = new Dictionary<string, string>();
-            novo.antigas[velho.partes[0].sha256] = velho.versao;
+            if (!velho.SemArquivo) novo.antigas[velho.partes[0].sha256] = velho.versao;
             if (velho.antigas != null) foreach (var kv in velho.antigas) if (!novo.antigas.ContainsKey(kv.Key)) novo.antigas[kv.Key] = kv.Value;
         }
 
@@ -138,7 +151,7 @@ namespace OperatorModTool
             }
             catch (Exception e) when (!(e is Aviso))
             {
-                if (!File.Exists(copia)) throw new Aviso("Não consegui baixar a lista de mods. Confira a internet e clique em Tentar de novo.\n(" + Rede.Motivo(e) + ")");
+                if (!File.Exists(copia)) throw new Aviso(T("Não consegui baixar a lista de mods. Confira a internet e clique em Tentar de novo.\n(", "Could not download the mod list. Check your internet connection and click Try again.\n(") + Rede.Motivo(e) + ")");
                 guardado = true;
                 return Ler(File.ReadAllText(copia));
             }
@@ -157,8 +170,8 @@ namespace OperatorModTool
                 return p;
             }
         }
-        /// Pasta "pacotes", ao lado do programa: mods que vieram junto no ZIP.
-        public static string Pacotes { get { return Environment.GetEnvironmentVariable("OMT_PACOTES") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pacotes"); } }
+        /// Pasta ao lado do programa, com o MelonLoader que vem no ZIP.
+        public static string Pacotes { get { return Environment.GetEnvironmentVariable("OMT_PACOTES") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "carregador"); } }
         public static string Importados { get { string p = Path.Combine(Dados, "importados"); Directory.CreateDirectory(p); return p; } }
         public static string Baixados { get { string p = Path.Combine(Dados, "baixados"); Directory.CreateDirectory(p); return p; } }
     }
@@ -189,7 +202,7 @@ namespace OperatorModTool
             foreach (var aqui in new[] { Path.Combine(Pastas.Importados, p.sha256.Substring(0, 24) + ".dat"), Path.Combine(Pastas.Pacotes, Path.GetFileName(p.url ?? "x")) })
                 if (File.Exists(aqui) && new FileInfo(aqui).Length == p.tam)
                 {
-                    diz("Conferindo " + nome + "...", -1);
+                    diz(T("Conferindo ", "Checking ") + nome + "...", -1);
                     if (Motor.Sha(aqui) == p.sha256) return aqui;
                 }
             string fim = Path.Combine(Pastas.Baixados, p.sha256.Substring(0, 24) + ".dat");
@@ -203,14 +216,14 @@ namespace OperatorModTool
                     if (vez > 0) Thread.Sleep(1500 * vez);
                     if (Catalogo.Teste != null && File.Exists(p.url)) File.Copy(p.url, tmp, true);
                     else Baixar(p, nome, tmp, diz);
-                    if (Motor.Sha(tmp) != p.sha256) throw new IOException("o arquivo chegou diferente do publicado");
+                    if (Motor.Sha(tmp) != p.sha256) throw new IOException(T("o arquivo chegou diferente do publicado", "the file does not match the published one"));
                     if (File.Exists(fim)) File.Delete(fim);
                     File.Move(tmp, fim);
                     return fim;
                 }
                 catch (Exception e) { erro = e; try { File.Delete(tmp); } catch { } }
             }
-            throw new Aviso("Não consegui baixar " + nome + ". Nada foi alterado no jogo.\n" + (Directory.Exists(Pastas.Pacotes) ? "Confira a internet e tente de novo." : "Se você abriu o programa de dentro do ZIP, extraia o ZIP inteiro para uma pasta e abra de lá.") + "\n(" + Motivo(erro) + ")");
+            throw new Aviso(T("Não consegui baixar ", "Could not download ") + nome + T(". Nada foi alterado no jogo.\n", ". Nothing was changed in the game.\n") + (Directory.Exists(Pastas.Pacotes) ? T("Confira a internet e tente de novo.", "Check your internet connection and try again.") : T("Se você abriu o programa de dentro do ZIP, extraia o ZIP inteiro para uma pasta e abra de lá.", "If you opened the program from inside the ZIP, extract the whole ZIP to a folder and open it from there.")) + "\n(" + Motivo(erro) + ")");
         }
 
         static void Baixar(Parte p, string nome, string tmp, Andamento diz)
@@ -229,9 +242,9 @@ namespace OperatorModTool
                         int n = de.ReadAsync(b, 0, b.Length, espera.Token).GetAwaiter().GetResult();
                         if (n <= 0) break;
                         para.Write(b, 0, n); feito += n;
-                        if (feito > p.tam) throw new IOException("o arquivo e maior que o esperado");
+                        if (feito > p.tam) throw new IOException(T("o arquivo e maior que o esperado", "the file is larger than expected"));
                         if (relogio.ElapsedMilliseconds - ultimo > 100)
-                        { ultimo = relogio.ElapsedMilliseconds; diz("Baixando " + nome + ": " + Mb(feito) + " de " + Mb(p.tam), (double)feito / p.tam); }
+                        { ultimo = relogio.ElapsedMilliseconds; diz(T("Baixando ", "Downloading ") + nome + ": " + Mb(feito) + T(" de ", " of ") + Mb(p.tam), (double)feito / p.tam); }
                     }
                 }
             }
@@ -293,7 +306,7 @@ namespace OperatorModTool
                 try { return Process.GetProcessesByName("OPERATOR").Length > 0; } catch { return false; }
             }
         }
-        public void ExigirFechado() { if (Aberto) throw new Aviso("Feche o OPERATOR e tente de novo."); }
+        public void ExigirFechado() { if (Aberto) throw new Aviso(T("Feche o OPERATOR e tente de novo.", "Close OPERATOR and try again.")); }
 
         /// Todo codigo de mod que o jogo compara entre os jogadores da sala.
         public List<string> Codigos()
@@ -337,18 +350,19 @@ namespace OperatorModTool
             string f = Path.Combine(j.Mods, m.arquivo);
             if (!File.Exists(f)) return Situacao.Fora;
             string sha = Motor.Sha(f);
-            if (sha == m.partes[0].sha256) { versao = m.versao; return Situacao.EmDia; }
+            if (!m.SemArquivo && sha == m.partes[0].sha256) { versao = m.versao; return Situacao.EmDia; }
             if (m.antigas == null || !m.antigas.TryGetValue(sha, out versao)) versao = "?";
-            return Situacao.Antigo;
+            return versao == m.versao ? Situacao.EmDia : Situacao.Antigo;
         }
 
         public static void Instalar(Jogo j, Catalogo c, ModInfo m, Andamento diz)
         {
             j.ExigirFechado();
+            if (m.SemArquivo) throw new Aviso(T("Arraste o ZIP do ", "Drag the ZIP for ") + m.nome + T(" para a janela do programa.", " into this program's window."));
             if (m.tipo == "brasileb") { BrasilEB.Instalar(j, m, diz); return; }
             string de = Rede.Trazer(m.partes[0], m.nome, diz);       // baixa tudo antes de mexer no jogo
             Carregador.Garantir(j, c.carregador, diz);
-            diz("Instalando " + m.nome + "...", -1);
+            diz(T("Instalando ", "Installing ") + m.nome + "...", -1);
             Directory.CreateDirectory(j.Mods);
             string alvo = Path.Combine(j.Mods, m.arquivo), novo = alvo + ".novo";
             j.ExigirFechado();
@@ -357,13 +371,13 @@ namespace OperatorModTool
             File.Move(novo, alvo);
             Thread.Sleep(300);
             if (!File.Exists(alvo) || Motor.Sha(alvo) != m.partes[0].sha256)
-                throw new Aviso("O arquivo " + m.arquivo + " sumiu ou mudou logo depois de copiado. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise a equipe para reportarmos o engano.");
+                throw new Aviso(T("O arquivo ", "The file ") + m.arquivo + T(" sumiu ou mudou logo depois de copiado. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise a equipe para reportarmos o engano.", " disappeared or changed right after it was copied. It is almost always the antivirus.\nOpen its protection history, note the threat name and tell the team so we can report the false alarm."));
         }
 
         public static void Remover(Jogo j, ModInfo m, Andamento diz)
         {
             j.ExigirFechado();
-            diz("Removendo " + m.nome + "...", -1);
+            diz(T("Removendo ", "Removing ") + m.nome + "...", -1);
             if (m.tipo == "brasileb") { BrasilEB.Remover(j, diz); return; }
             string f = Path.Combine(j.Mods, m.arquivo);
             if (File.Exists(f)) File.Delete(f);
