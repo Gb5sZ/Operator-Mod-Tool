@@ -4,10 +4,10 @@
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>OperatorModTool</AssemblyName>
     <RootNamespace>OperatorModTool</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Operator Mod Tool</Product>
     <AssemblyTitle>Operator Mod Tool</AssemblyTitle>
-    <Description>Instala e atualiza os mods da equipe para o jogo OPERATOR</Description>
+    <Description>Instala mods do jogo OPERATOR a partir do ZIP</Description>
     <Company>Gb5sZ</Company>
     <Copyright>Codigo aberto (GPL-3.0-or-later): github.com/Gb5sZ/Operator-Mod-Tool</Copyright>
     <LangVersion>latest</LangVersion>
@@ -21,7 +21,7 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
-    <Reference Include="System.Net.Http" />
+    <Reference Include="Microsoft.VisualBasic" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Web.Extensions" />

@@ -10,9 +10,15 @@ using static OperatorModTool.Lingua;
 
 namespace OperatorModTool
 {
-    /// MelonLoader: baixado da pagina oficial dele, mais o gerador (Cpp2IL) publicado pela equipe.
+    /// MelonLoader oficial, sem mudanca, mais o gerador (Cpp2IL). Os dois vem no ZIP do programa.
     public static class Carregador
     {
+        const string Versao075 = "0.7.5";
+        static readonly string[,] Zips =
+        {
+            { "MelonLoader.x64.zip", "d9907a43f57b8301e5564273e06c143b2acff10df1dfa3722f07ef7ad628e9fc" },
+            { "gerador-cpp2il.zip", "0bc7c38bac2a09ca9edc5a05d078909cdcdf52c473c7ee0c19646619ba47a538" }
+        };
         // marcas deixadas por este programa e pelos instaladores .bat antigos
         const string Marca = "instalado-pelo-pacote.txt", MarcaAliados = "instalado_pelo_aliados.txt";
 
@@ -50,23 +56,31 @@ namespace OperatorModTool
             return l;
         }
 
-        public static void Garantir(Jogo j, CarregadorInfo info, Andamento diz)
+        public static void Garantir(Jogo j, Andamento diz)
         {
             if (Pronto(j)) return;
             if (Directory.Exists(j.Em("BepInEx"))) throw new Aviso(T("Já existe outro carregador de mods (BepInEx) na pasta do jogo. Dois juntos travam o jogo, então nada foi alterado.", "There is already another mod loader (BepInEx) in the game folder. Two at once crash the game, so nothing was changed."));
             if (Directory.Exists(Pasta(j)) && !Nosso(j))
-                throw new Aviso(T("Já existe um MelonLoader neste jogo, mas ele está incompleto, antigo ou nunca abriu com o OPERATOR. Nada foi alterado.\nPara trocar pelo da equipe, use Mais > Reinstalar o MelonLoader.", "This game already has a MelonLoader, but it is incomplete, outdated or never ran with OPERATOR. Nothing was changed.\nTo replace it with the team's, use More > Reinstall MelonLoader."));
+                throw new Aviso(T("Já existe um MelonLoader neste jogo, mas ele está incompleto, antigo ou nunca abriu com o OPERATOR. Nada foi alterado.\nPara trocar, use Mais > Reinstalar o MelonLoader.", "This game already has a MelonLoader, but it is incomplete, outdated or never ran with OPERATOR. Nothing was changed.\nTo replace it, use More > Reinstall MelonLoader."));
             if (!Directory.Exists(Pasta(j)) && File.Exists(Ligador(j)))
                 throw new Aviso(T("Já existe um winhttp.dll de outro programa na pasta do jogo. Nada foi alterado.", "There is already a winhttp.dll from another program in the game folder. Nothing was changed."));
-            Instalar(j, info, diz);
+            Instalar(j, diz);
         }
 
         /// Troca a pasta inteira. Mods e configuracoes ficam em outras pastas e nao sao tocados.
-        public static void Instalar(Jogo j, CarregadorInfo info, Andamento diz)
+        public static void Instalar(Jogo j, Andamento diz)
         {
             j.ExigirFechado();
-            var zips = info.partes.Select(p => Rede.Trazer(p, T("o MelonLoader", "MelonLoader"), diz)).ToList();
-            diz(T("Instalando o MelonLoader ", "Installing MelonLoader ") + info.versao + "...", -1);
+            var zips = new List<string>();
+            diz(T("Conferindo ", "Checking ") + "MelonLoader...", -1);
+            for (int i = 0; i < Zips.GetLength(0); i++)
+            {
+                string z = Path.Combine(Pastas.Carregador, Zips[i, 0]);
+                if (!File.Exists(z)) throw new Aviso(T("Falta a pasta \"carregador\" ao lado do programa. Extraia o ZIP inteiro do Operator Mod Tool para uma pasta e abra de lá.", "The \"carregador\" folder is missing next to the program. Extract the whole Operator Mod Tool ZIP to a folder and open it from there."));
+                if (Motor.Sha(z) != Zips[i, 1]) throw new Aviso(Zips[i, 0] + T(" está com defeito. Baixe o Operator Mod Tool de novo.", " is damaged. Download Operator Mod Tool again."));
+                zips.Add(z);
+            }
+            diz(T("Instalando o MelonLoader ", "Installing MelonLoader ") + Versao075 + "...", -1);
             string t = j.Em("_carregador_temp"), velho = j.Em("_carregador_antigo");
             Apagar(t); Apagar(velho);
             try
@@ -74,7 +88,7 @@ namespace OperatorModTool
                 foreach (var z in zips) Extrair(z, t);
                 string w = Path.Combine(t, "winhttp.dll"), ml = Path.Combine(t, "MelonLoader");
                 if (!File.Exists(w) || !File.Exists(Path.Combine(ml, "net6", "MelonLoader.dll")))
-                    throw new Aviso(T("Faltou arquivo do MelonLoader depois de extrair. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise a equipe.", "A MelonLoader file is missing after extraction. It is almost always the antivirus.\nOpen its protection history, note the threat name and tell the team."));
+                    throw new Aviso(T("Faltou arquivo do MelonLoader depois de extrair. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise quem fez este programa.", "A MelonLoader file is missing after extraction. It is almost always the antivirus.\nOpen its protection history, note the threat name and tell the author of this program."));
                 File.WriteAllText(Path.Combine(ml, Marca), Motor.Sha(w).ToUpperInvariant());
                 j.ExigirFechado();
                 if (File.Exists(Ligador(j))) File.Delete(Ligador(j));
@@ -108,6 +122,14 @@ namespace OperatorModTool
             Apagar(Pasta(j));
             foreach (var n in new[] { "Mods", "Plugins", "UserLibs" })
                 if (Directory.Exists(j.Em(n)) && !Directory.EnumerateFileSystemEntries(j.Em(n)).Any()) Directory.Delete(j.Em(n));
+        }
+
+        /// Tira o carregador mesmo que nao tenha sido posto por este programa.
+        public static void Tirar(Jogo j)
+        {
+            if (!Directory.Exists(Pasta(j))) return;             // sem ele, um winhttp.dll e de outro programa
+            if (File.Exists(Ligador(j))) File.Delete(Ligador(j));
+            Apagar(Pasta(j));
         }
 
         static void Apagar(string p) { if (Directory.Exists(p)) Directory.Delete(p, true); }

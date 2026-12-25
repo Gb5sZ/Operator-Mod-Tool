@@ -52,6 +52,7 @@ namespace OperatorModTool
         {
             readonly List<ZipArchive> _z = new List<ZipArchive>();
             readonly Dictionary<string, ZipArchiveEntry> _e = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+            public bool Tem(string nome) { return _e.ContainsKey(nome); }
             public Pacote(IEnumerable<string> zips)
             { foreach (var f in zips) { var z = ZipFile.OpenRead(f); _z.Add(z); foreach (var e in z.Entries) if (e.Name.Length > 0)
               {   // aceita o ZIP da equipe, com tudo dentro de .../dados/
@@ -64,14 +65,19 @@ namespace OperatorModTool
             public void Dispose() { foreach (var z in _z) z.Dispose(); }
         }
 
-        static Pacote Abrir(ModInfo m, Andamento diz)
+        public static void Instalar(Jogo j, string versao, string zip, Andamento diz)
         {
-            if (m.SemArquivo) throw new Aviso(T("Arraste o ZIP do ", "Drag the ZIP for ") + m.nome + T(" para a janela do programa.", " into this program's window."));
-            int i = 0;
-            return new Pacote(m.partes.Select(p => Rede.Trazer(p, m.nome + (m.partes.Count > 1 ? " (" + ++i + "/" + m.partes.Count + ")" : ""), diz)).ToList());
+            using (var pac = new Pacote(new[] { zip }))
+            {
+                Instalar(j, versao, pac, diz);
+                // o "desbloquear tudo" precisa destes dois depois, sem o ZIP
+                foreach (var n in Saves) if (pac.Tem("desbloqueio/" + n)) { Directory.CreateDirectory(Guardado); pac.Pega("desbloqueio/" + n).ExtractToFile(Path.Combine(Guardado, n), true); }
+            }
         }
 
-        public static void Instalar(Jogo j, ModInfo m, Andamento diz) { using (var pac = Abrir(m, diz)) Instalar(j, m.versao, pac, diz); }
+        static readonly string[] Saves = { "Achievements.es3", "GameProgression.es3" };
+        static string Guardado { get { return Path.Combine(Pastas.Dados, "desbloqueio"); } }
+        public static bool PodeDesbloquear { get { return Saves.All(n => File.Exists(Path.Combine(Guardado, n))); } }
 
         static void Instalar(Jogo j, string versao, Pacote pac, Andamento diz)
         {
@@ -217,20 +223,16 @@ namespace OperatorModTool
         }
 
         /// Libera missoes e itens de desafio. Guarda uma copia dos saves antes.
-        public static string Desbloquear(Jogo j, ModInfo m, Andamento diz, string saves = null)
+        public static string Desbloquear(Jogo j, string saves = null)
         {
             j.ExigirFechado();
             saves = saves ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "LocalLow", "VECTOR INTERACTIVE", "OPERATOR", "Saves");
             if (!Directory.Exists(saves)) throw new Aviso(T("Abra o OPERATOR uma vez, entre no menu, feche e tente de novo.", "Open OPERATOR once, reach the menu, close it and try again."));
-            using (var pac = Abrir(m, diz))
-            {
-                string b = saves + "-backup-" + Hora();
-                foreach (var f in Directory.GetFiles(saves, "*", SearchOption.AllDirectories)) Copiar(f, b + f.Substring(saves.Length));
-                Directory.CreateDirectory(Path.Combine(saves, "Save0"));
-                pac.Pega("desbloqueio/Achievements.es3").ExtractToFile(Path.Combine(saves, "Achievements.es3"), true);
-                pac.Pega("desbloqueio/GameProgression.es3").ExtractToFile(Path.Combine(saves, "Save0", "GameProgression.es3"), true);
-                return b;
-            }
+            string b = saves + "-backup-" + Hora();
+            foreach (var f in Directory.GetFiles(saves, "*", SearchOption.AllDirectories)) Copiar(f, b + f.Substring(saves.Length));
+            Copiar(Path.Combine(Guardado, Saves[0]), Path.Combine(saves, Saves[0]));
+            Copiar(Path.Combine(Guardado, Saves[1]), Path.Combine(saves, "Save0", Saves[1]));
+            return b;
         }
 
         static string Hora() { return DateTime.Now.ToString("yyyyMMdd-HHmmss"); }

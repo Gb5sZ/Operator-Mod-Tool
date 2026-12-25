@@ -88,49 +88,35 @@ namespace OperatorModTool
     /// Um mod da lista.
     class Cartao : Panel
     {
-        public readonly ModInfo Mod;
-        public readonly Botao Fazer = new Botao("", true), Tirar = new Botao(T("Remover", "Remove")), Extra;
+        public readonly Mod Mod;
+        public readonly Botao Tirar = new Botao(T("Remover", "Remove")), Extra;
         readonly Label _nome = new Label(), _estado = new Label(), _desc = new Label();
         readonly Func<int, int> S;
-        public Situacao Estado;
 
-        public Cartao(ModInfo m, Func<int, int> s, Font forte)
+        public Cartao(Mod m, Func<int, int> s, Font forte)
         {
             Mod = m; S = s; BackColor = Cor.Cartao; DoubleBuffered = true;
             foreach (var l in new[] { _nome, _estado, _desc }) { l.AutoSize = false; l.UseMnemonic = false; l.BackColor = Cor.Cartao; Controls.Add(l); }
             _nome.Font = forte; _nome.ForeColor = Cor.Texto; _nome.Text = m.nome; _nome.AutoSize = true;
-            _desc.ForeColor = Cor.Fraco;
-            _desc.Text = m.descricao + (string.IsNullOrEmpty(m.novidades) ? "" : T("\nNovo na ", "\nNew in ") + m.versao + ": " + m.novidades);
-            Controls.Add(Fazer); Controls.Add(Tirar);
-            if (m.tipo == "brasileb") { Extra = new Botao(T("Desbloquear tudo", "Unlock all")); Controls.Add(Extra); }
+            _estado.ForeColor = Cor.Certo; _estado.Text = string.IsNullOrEmpty(m.versao) ? T("Instalado", "Installed") : T("Instalado, versão ", "Installed, version ") + m.versao;
+            _desc.ForeColor = Cor.Fraco; _desc.Text = m.descricao ?? "";
+            Tirar.AccessibleName = T("Remover ", "Remove ") + m.nome; Controls.Add(Tirar);
+            if (m.Pacote && BrasilEB.PodeDesbloquear) { Extra = new Botao(T("Desbloquear tudo", "Unlock all")); Controls.Add(Extra); }
         }
 
-        public void Mostrar(Situacao e, string versao, bool livre)
-        {
-            Estado = e;
-            string v = versao == "?" ? T("versão antiga", "old version") : versao;
-            _estado.Text = e == Situacao.Fora ? T("Não instalado  ·  versão ", "Not installed  ·  version ") + Mod.versao + "  ·  " + (Mod.SemArquivo ? T("baixe o ZIP e arraste para cá", "download the ZIP and drag it here") : Rede.Mb(Mod.Tamanho))
-                : e == Situacao.EmDia ? T("Instalado, versão ", "Installed, version ") + versao : T("Instalado: ", "Installed: ") + v + T("  ·  nova: ", "  ·  new: ") + Mod.versao;
-            _estado.ForeColor = e == Situacao.Fora ? Cor.Fraco : e == Situacao.EmDia ? Cor.Certo : Cor.Acento;
-            Fazer.Text = e == Situacao.EmDia ? T("Em dia", "Up to date") : Mod.SemArquivo ? T("Escolher ZIP...", "Choose ZIP...") : e == Situacao.Fora ? T("Instalar", "Install") : T("Atualizar", "Update");
-            Fazer.Forte = !Mod.SemArquivo;
-            Fazer.AccessibleName = Fazer.Text + " " + Mod.nome; Tirar.AccessibleName = T("Remover ", "Remove ") + Mod.nome;
-            Fazer.Enabled = livre && e != Situacao.EmDia; Fazer.Invalidate();
-            Tirar.Visible = e != Situacao.Fora; Tirar.Enabled = livre;
-            if (Extra != null) { Extra.Visible = e != Situacao.Fora; Extra.Enabled = livre; }
-        }
+        public void Liberar(bool sim) { Tirar.Enabled = sim; if (Extra != null) Extra.Enabled = sim; }
 
         public int Arrumar(int largura)
         {
-            int bw = S(118), bh = S(32), m = S(16), tw = largura - bw - m * 3;
+            int bw = S(126), bh = S(32), m = S(16), tw = largura - bw - m * 3;
             _nome.Location = new Point(m, S(12));
             _estado.SetBounds(m, S(38), tw, S(20));
-            int h = TextRenderer.MeasureText(_desc.Text, _desc.Font, new Size(tw, 9999), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + S(4);
-            _desc.SetBounds(m, S(62), tw, h);
+            int h = _desc.Text.Length == 0 ? 0 : TextRenderer.MeasureText(_desc.Text, _desc.Font, new Size(tw, 9999), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height + S(4);
+            _desc.SetBounds(m, S(62), tw, h); _desc.Visible = h > 0;
             int x = largura - bw - m;
-            Fazer.SetBounds(x, S(14), bw, bh); Tirar.SetBounds(x, S(14) + bh + S(8), bw, bh);
-            int alto = Math.Max(S(62) + h + S(12), S(14) + bh * 2 + S(8) + S(14));
-            if (Extra != null) { Extra.SetBounds(x, S(14) + (bh + S(8)) * 2, bw, bh); alto = Math.Max(alto, S(14) + (bh + S(8)) * 3 + S(6)); }
+            Tirar.SetBounds(x, S(18), bw, bh);
+            int alto = Math.Max(S(62) + h + S(h > 0 ? 12 : 6), S(68));
+            if (Extra != null) { Extra.SetBounds(x, S(18) + bh + S(8), bw, bh); alto = Math.Max(alto, S(18) + bh * 2 + S(8) + S(16)); }
             Size = new Size(largura, alto);
             return alto;
         }
@@ -139,6 +125,21 @@ namespace OperatorModTool
         {
             base.OnPaint(e);
             using (var p = new Pen(Cor.Borda)) e.Graphics.DrawRectangle(p, 0, 0, Width - 1, Height - 1);
+        }
+    }
+
+    /// Lista vazia: onde soltar o ZIP.
+    class Vazio : Control
+    {
+        public Font Forte;
+        public Vazio() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true); Cursor = Cursors.Hand; }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Cor.Fundo);
+            using (var p = new Pen(Cor.Borda, 2) { DashStyle = DashStyle.Dash }) using (var c = Desenho.Redondo(new Rectangle(2, 2, Width - 5, Height - 5), 8)) g.DrawPath(p, c);
+            int m = Height / 2, a = Forte.Height;
+            TextRenderer.DrawText(g, T("Arraste para cá o ZIP de um mod", "Drag a mod's ZIP here"), Forte, new Rectangle(0, m - a - 4, Width, a + 4), Cor.Texto, TextFormatFlags.HorizontalCenter);
+            TextRenderer.DrawText(g, T("Não precisa extrair. Ele é instalado na hora.", "No need to extract it. It is installed right away."), Font, new Rectangle(0, m + 6, Width, a + 4), Cor.Fraco, TextFormatFlags.HorizontalCenter);
         }
     }
 
@@ -159,17 +160,18 @@ namespace OperatorModTool
     {
         readonly float _f; int S(int n) { return (int)Math.Round(n * _f); }
         readonly Label _titulo = new Label(), _pasta = new Label(), _aviso = new Label(), _codigo = new Label(), _fala = new Label();
+        readonly Vazio _vazio = new Vazio();
         readonly Botao _tudo = new Botao(T("Adicionar mod", "Add mod"), true), _jogar = new Botao(T("Abrir o jogo", "Open the game")), _mais = new Botao(T("Mais", "More")), _acao = new Botao("", true), _copiar = new Botao(T("Copiar", "Copy"));
         readonly Panel _faixa = new Panel(); readonly Rolagem _lista = new Rolagem(); readonly Barra _barra = new Barra();
         readonly ContextMenuStrip _menu = new ContextMenuStrip();
         readonly List<Cartao> _cartoes = new List<Cartao>();
         readonly Font _forte;
-        Catalogo _cat; Jogo _jogo; bool _ocupado, _guardado, _adiciona; string _conjunto; Action _aoClicar;
+        Jogo _jogo; bool _ocupado; string _conjunto; Action _aoClicar;
 
         public Janela()
         {
             using (var g = CreateGraphics()) _f = g.DpiX / 96f;
-            Text = "Operator Mod Tool"; BackColor = Cor.Fundo; ForeColor = Cor.Texto; AutoScaleMode = AutoScaleMode.None;
+            Text = "Operator Mod Tool 1.1.0"; BackColor = Cor.Fundo; ForeColor = Cor.Texto; AutoScaleMode = AutoScaleMode.None;
             Font = new Font("Segoe UI", 9.75f); _forte = new Font("Segoe UI Semibold", 12f);
             StartPosition = FormStartPosition.CenterScreen; DoubleBuffered = true;
             var tela = Screen.PrimaryScreen.WorkingArea;
@@ -183,23 +185,24 @@ namespace OperatorModTool
             _faixa.Controls.Add(_aviso); _faixa.Controls.Add(_acao); _faixa.Visible = false;
             _codigo.ForeColor = Cor.Fraco; _codigo.UseMnemonic = false; _fala.ForeColor = Cor.Texto; _fala.UseMnemonic = false; _fala.AutoEllipsis = true;
             _barra.Visible = false;
-            Controls.AddRange(new Control[] { _titulo, _pasta, _tudo, _jogar, _mais, _faixa, _lista, _barra, _fala, _codigo, _copiar });
+            Controls.AddRange(new Control[] { _titulo, _pasta, _tudo, _jogar, _mais, _faixa, _vazio, _lista, _barra, _fala, _codigo, _copiar });
 
-            _tudo.Click += (s, e) => { if (_adiciona) EscolherZip(); else InstalarTudo(); };
+            _vazio.Font = Font; _vazio.Forte = _forte; _vazio.Click += (s, e) => { if (!_ocupado && _jogo != null) EscolherZip(); };
+            _tudo.Click += (s, e) => EscolherZip();
             _jogar.Click += (s, e) => Abrir("steam://rungameid/" + Jogo.Appid);
             _mais.Click += (s, e) => { MontarMenu(); _menu.Show(_mais, new Point(0, _mais.Height)); };
             _acao.Click += (s, e) => { if (_aoClicar != null) _aoClicar(); };
             _copiar.Click += (s, e) => { try { Clipboard.SetText(_conjunto); Falar(T("Código copiado. Quem tem o mesmo código está com os mesmos mods.", "Code copied. Anyone with the same code has the same mods.")); } catch { } };
             Resize += (s, e) => Arrumar();
-            Activated += (s, e) => { if (!_ocupado && _cat != null) Atualizar(); };
+            Activated += (s, e) => { if (!_ocupado) Atualizar(); };
             FormClosing += (s, e) =>
             {
                 if (_ocupado && MessageBox.Show(this, T("Uma instalação está em andamento. Fechar agora pode deixá-la pela metade. Fechar mesmo assim?", "An installation is in progress. Closing now may leave it half done. Close anyway?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) e.Cancel = true;
             };
             AllowDrop = true;
-            DragEnter += (s, e) => e.Effect = !_ocupado && _cat != null && _jogo != null && Zips(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            DragEnter += (s, e) => e.Effect = !_ocupado && _jogo != null && Zips(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
             DragDrop += (s, e) => { var z = Zips(e.Data); BeginInvoke((Action)(() => Importar(z))); };
-            Shown += (s, e) => { string p = Jogo.Achar(); if (p != null) _jogo = new Jogo(p); Carregar(); };
+            Shown += (s, e) => { string p = Jogo.Achar(); if (p != null) _jogo = new Jogo(p); Atualizar(); };
             Atualizar();
         }
 
@@ -224,32 +227,25 @@ namespace OperatorModTool
 
         // ---- lista ----
 
-        void Carregar()
-        {
-            bool guardado = false; Catalogo novo = null;
-            Rodar(T("Buscando a lista de mods...", "Getting the mod list..."), d => novo = Catalogo.Buscar(out guardado), () =>
-            {
-                _cat = novo; _guardado = guardado;
-                Montar();
-                try { Rede.Limpar(_cat); } catch { }
-                Falar(_guardado ? T("Sem internet: usando a última lista baixada.", "Offline: using the last downloaded list.") : T("Para instalar ou atualizar um mod, arraste o ZIP dele para esta janela.", "To install or update a mod, drag its ZIP into this window."));
-            });
-        }
-
         void Montar()
         {
-            _lista.Controls.Clear();
+            var l = _jogo == null ? new List<Mod>() : Mods.Listar(_jogo);
+            string marca = string.Join("|", l.Select(m => m.id + m.versao + m.descricao)) + BrasilEB.PodeDesbloquear;
+            if (marca == _marca) return;                         // nada mudou: nao piscar
+            _marca = marca;
+            _lista.SuspendLayout(); _lista.Controls.Clear();
             foreach (var c in _cartoes) c.Dispose();
             _cartoes.Clear();
-            foreach (var m in _cat.mods)
+            foreach (var m in l)
             {
                 var c = new Cartao(m, S, _forte); var mm = m;
-                c.Fazer.Click += (s, e) => { if (mm.SemArquivo) EscolherZip(); else Instalar(new[] { mm }); };
                 c.Tirar.Click += (s, e) => Remover(mm);
-                if (c.Extra != null) c.Extra.Click += (s, e) => Desbloquear(mm);
+                if (c.Extra != null) c.Extra.Click += (s, e) => Desbloquear();
                 _cartoes.Add(c); _lista.Controls.Add(c);
             }
+            _lista.ResumeLayout();
         }
+        string _marca;
 
         /// Tarefa fora da janela, uma por vez.
         async void Rodar(string texto, Action<Andamento> faz, Action depois = null)
@@ -276,7 +272,7 @@ namespace OperatorModTool
             if (e is Aviso) return e.Message;
             if (e is UnauthorizedAccessException) return T("O Windows não deixou escrever na pasta do jogo.\nFeche o jogo. Se continuar, clique com o botão direito no Operator Mod Tool e escolha Executar como administrador.\n(", "Windows blocked writing to the game folder.\nClose the game. If it keeps happening, right-click Operator Mod Tool and choose Run as administrator.\n(") + e.Message + ")";
             // 0x800700E1 / E2: o Windows Defender barrou o arquivo
-            if (e.HResult == unchecked((int)0x800700E1) || e.HResult == unchecked((int)0x800700E2)) return T("O antivírus barrou um dos arquivos, e a instalação parou.\nAbra Segurança do Windows > Histórico de proteção, veja o nome da ameaça e avise a equipe para reportarmos o engano à Microsoft.\n(", "The antivirus blocked one of the files and the installation stopped.\nOpen Windows Security > Protection history, note the threat name and tell the team so we can report the false alarm to Microsoft.\n(") + e.Message + ")";
+            if (e.HResult == unchecked((int)0x800700E1) || e.HResult == unchecked((int)0x800700E2)) return T("O antivírus barrou um dos arquivos, e a instalação parou.\nAbra Segurança do Windows > Histórico de proteção, veja o nome da ameaça e avise quem fez o mod.\n(", "The antivirus blocked one of the files and the installation stopped.\nOpen Windows Security > Protection history, note the threat name and tell the mod's author.\n(") + e.Message + ")";
             return T("Deu erro: ", "Error: ") + e.Message;
         }
 
@@ -284,19 +280,12 @@ namespace OperatorModTool
 
         void Atualizar()
         {
-            bool livre = !_ocupado && _jogo != null && _cat != null;
+            bool livre = !_ocupado && _jogo != null;
             _pasta.Text = _jogo != null ? _jogo.Raiz : T("Pasta do OPERATOR não encontrada", "OPERATOR folder not found");
-            int falta = 0;
-            foreach (var c in _cartoes)
-            {
-                var e = Situacao.Fora; string v = null;
-                if (!_ocupado && _jogo != null) try { e = Mods.Ver(_jogo, c.Mod, out v); } catch { } else { c.Fazer.Enabled = false; c.Tirar.Enabled = false; if (c.Extra != null) c.Extra.Enabled = false; if (_jogo != null && c.Fazer.Text != "") { if (c.Estado != Situacao.EmDia && !c.Mod.SemArquivo) falta++; continue; } }
-                c.Mostrar(e, v, livre);
-                if (e != Situacao.EmDia && !c.Mod.SemArquivo) falta++;
-            }
-            if (!_ocupado) _adiciona = falta == 0;
-            _tudo.Enabled = livre; _tudo.Text = _adiciona ? T("Adicionar mod", "Add mod") : _cartoes.Any(c => c.Estado == Situacao.Antigo && !c.Mod.SemArquivo) ? T("Atualizar tudo", "Update all") : T("Instalar tudo", "Install all");
-            _jogar.Enabled = !_ocupado; _mais.Enabled = !_ocupado;
+            if (!_ocupado) try { Montar(); } catch (Exception e) { Registrar(e); }
+            foreach (var c in _cartoes) c.Liberar(livre);
+            _lista.Visible = _cartoes.Count > 0; _vazio.Visible = _cartoes.Count == 0;
+            _tudo.Enabled = livre; _jogar.Enabled = !_ocupado; _mais.Enabled = !_ocupado;
             if (!_ocupado) { Faixa(); Codigo(); }
             Arrumar();
         }
@@ -304,20 +293,16 @@ namespace OperatorModTool
         void Faixa()
         {
             string t = null, b = null; _aoClicar = null;
-            Version nova;
             if (_jogo == null) { t = T("Não achei o OPERATOR neste PC. Na Steam: botão direito no jogo > Gerenciar > Explorar arquivos locais mostra a pasta.", "OPERATOR was not found on this PC. In Steam: right-click the game > Manage > Browse local files shows the folder."); b = T("Escolher pasta", "Choose folder"); _aoClicar = EscolherPasta; }
-            else if (_cat == null) { t = T("Não consegui baixar a lista de mods. Confira a internet.", "Could not download the mod list. Check your internet connection."); b = T("Tentar de novo", "Try again"); _aoClicar = Carregar; }
             else if (Carregador.FaltaDotNet(_jogo).Count > 0)
             {
                 var f = Carregador.FaltaDotNet(_jogo);
                 t = T("Falta o .NET ", "Missing .NET ") + string.Join(T(" e o .NET ", " and .NET "), f) + T(", programa gratuito da Microsoft que os mods precisam para rodar.", ", free software from Microsoft that the mods need to run."); b = T("Instalar .NET", "Install .NET"); _aoClicar = () => DotNet(f);
             }
-            else if (_cat.launcher != null && Version.TryParse(_cat.launcher.versao, out nova) && nova > new Version(typeof(Janela).Assembly.GetName().Version.ToString(3)))
-            { t = T("Saiu o Operator Mod Tool ", "New version available: Operator Mod Tool ") + nova + "."; b = T("Ver a página", "See the page"); _aoClicar = () => Abrir(Catalogo.Pagina + "/releases/latest"); }
             else
             {
-                var x = Mods.Estranhos(_jogo, _cat);
-                if (x.Count > 0) { t = T("Há mods fora desta lista: ", "There are mods outside this list: ") + string.Join(", ", x.Take(3)) + (x.Count > 3 ? T(" e mais ", " and more: ") + (x.Count - 3) : "") + T(". Só entra na mesma sala quem tiver os mesmos arquivos.", ". Only players with the same files can join the same lobby."); b = T("Abrir a pasta", "Open folder"); _aoClicar = () => Abrir(_jogo.Mods); }
+                List<string> x; try { x = Mods.DeFora(_jogo); } catch { x = new List<string>(); }
+                if (x.Count > 0) { t = T("Há mods no jogo que não foram instalados por aqui: ", "The game has mods that were not installed from here: ") + string.Join(", ", x.Take(4)) + (x.Count > 4 ? T(" e mais ", " and more: ") + (x.Count - 4) : "") + T(". Arraste o ZIP deles para que apareçam na lista.", ". Drag their ZIPs in to have them listed."); b = T("Abrir a pasta", "Open folder"); _aoClicar = () => Abrir(_jogo.Raiz); }
             }
             _faixa.Visible = t != null; if (t != null) { _aviso.Text = t; _acao.Text = b; }
         }
@@ -349,7 +334,7 @@ namespace OperatorModTool
                 y += fh + S(12);
             }
             int rodape = S(64);
-            _lista.SetBounds(m, y, w - m, h - y - rodape);
+            _lista.SetBounds(m, y, w - m, h - y - rodape); _vazio.SetBounds(m, y, w - m * 2, h - y - rodape - S(10));
             int yy = 0, lw = w - m * 2 - S(4), pos = _lista.AutoScrollPosition.Y;
             foreach (var c in _cartoes) { int a = c.Arrumar(lw - S(6)); c.Location = new Point(0, yy + pos); yy += a + S(10); }
             _barra.SetBounds(0, h - rodape + S(2), w, S(3));
@@ -360,78 +345,65 @@ namespace OperatorModTool
 
         // ---- acoes ----
 
-        void Instalar(IEnumerable<ModInfo> quais)
-        {
-            var l = quais.ToList(); var j = _jogo; var c = _cat;
-            var falta = Carregador.FaltaDotNet(j);
-            if (falta.Count > 0 && l.Any(m => m.tipo == "dll")) { DotNet(falta); return; }
-            string nova = null;
-            Rodar(T("Começando...", "Starting..."), d =>
-            {
-                j.ExigirFechado();
-                if (c.jogoTestado != null && l.Any(m => m.tipo == "dll") && Motor.Sha(j.Em("GameAssembly.dll")) != c.jogoTestado) nova = "sim";
-                foreach (var m in l) Mods.Instalar(j, c, m, d);
-            }, () =>
-            {
-                Falar(!Carregador.Gerado(j) && l.Any(m => m.tipo == "dll")
-                    ? T("Pronto. A primeira abertura do jogo demora alguns minutos e mostra uma janela preta com texto: é normal, não feche.", "Done. The first launch of the game takes a few minutes and shows a black window with text: that is normal, do not close it.")
-                    : T("Pronto. Pode abrir o jogo.", "Done. You can open the game."));
-                if (nova != null) MessageBox.Show(this, T("Instalado, mas a sua versão do OPERATOR é diferente da que a equipe testou. Algum mod pode falhar até sair uma atualização.", "Installed, but your OPERATOR version is different from the one the team tested. Some mods may fail until an update comes out."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
-            });
-        }
-
         static string[] Zips(IDataObject d)
         {
             var f = d.GetData(DataFormats.FileDrop) as string[];
-            return f == null ? new string[0] : f.Where(x => x.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToArray();
+            return f == null ? new string[0] : f.Where(x => x.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || x.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).ToArray();
         }
 
-        /// ZIPs da equipe arrastados para a janela: guarda e ja instala.
+        /// ZIPs arrastados: le todos, confere e so entao instala.
         void Importar(string[] zips)
         {
-            if (zips.Length == 0 || _cat == null || _jogo == null) return;
-            var c = _cat; var ids = new List<string>();
-            Rodar(T("Lendo o ZIP...", "Reading the ZIP..."), d => { foreach (var z in zips) ids.Add(Importados.Trazer(z, c, d).id); }, () =>
+            if (zips.Length == 0 || _jogo == null || _ocupado) return;
+            var j = _jogo; var novos = new List<Mod>(); var ruins = new List<string>();
+            Rodar(T("Lendo o ZIP...", "Reading the ZIP..."), d =>
             {
-                Catalogo.Juntar(_cat, Importados.Lista());
-                Montar(); Atualizar();
-                Instalar(_cat.mods.Where(m => ids.Contains(m.id)));
+                foreach (var z in zips) { d(T("Lendo ", "Reading ") + Path.GetFileName(z) + "...", -1); try { novos.AddRange(Leitor.Ler(z)); } catch (Aviso a) { ruins.Add(a.Message); } }
+            }, () =>
+            {
+                if (ruins.Count > 0) MessageBox.Show(this, string.Join("\n\n", ruins), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                foreach (var m in novos.ToList())
+                {
+                    var a = Mods.Listar(j).FirstOrDefault(x => x.id == m.id); Version va, vm;
+                    if (a != null && Version.TryParse(a.versao, out va) && Version.TryParse(m.versao, out vm) && vm < va
+                        && MessageBox.Show(this, m.nome + T(": você tem a versão ", ": you have version ") + a.versao + T(", e esse ZIP é da ", ", and this ZIP is ") + m.versao + T(", mais antiga. Trocar mesmo assim?", ", which is older. Replace it anyway?"), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) novos.Remove(m);
+                }
+                if (novos.Count > 0) Instalar(novos);
             });
+        }
+
+        void Instalar(List<Mod> l)
+        {
+            var j = _jogo; bool melon = l.Any(m => !m.Pacote);
+            var falta = Carregador.FaltaDotNet(j);
+            if (falta.Count > 0 && melon) { DotNet(falta, () => Instalar(l)); return; }
+            Rodar(T("Começando...", "Starting..."), d => { j.ExigirFechado(); foreach (var m in l) Mods.Instalar(j, m, d); }, () =>
+                Falar((l.Count == 1 ? l[0].nome + T(" instalado. ", " installed. ") : l.Count + T(" mods instalados. ", " mods installed. ")) + (melon && !Carregador.Gerado(j)
+                    ? T("A primeira abertura do jogo demora: não feche a janela preta.", "The first launch of the game is slow: do not close the black window.")
+                    : T("Pode abrir o jogo.", "You can open the game."))));
         }
 
         void EscolherZip()
         {
-            using (var d = new OpenFileDialog { Title = T("Escolha o ZIP do mod", "Choose the mod's ZIP"), Filter = "" + T("ZIP do mod", "Mod ZIP") + "|*.zip", Multiselect = true })
+            using (var d = new OpenFileDialog { Title = T("Escolha o ZIP do mod", "Choose the mod's ZIP"), Filter = T("Mod (ZIP ou DLL)", "Mod (ZIP or DLL)") + "|*.zip;*.dll", Multiselect = true })
                 if (d.ShowDialog(this) == DialogResult.OK) Importar(d.FileNames);
         }
 
-        void InstalarTudo()
-        {
-            bool algum = _cartoes.Any(c => c.Estado == Situacao.Antigo && !c.Mod.SemArquivo);
-            var l = _cartoes.Where(c => !c.Mod.SemArquivo).Where(c => c.Estado == Situacao.Antigo || (!algum && c.Estado == Situacao.Fora)).Select(c => c.Mod).ToList();
-            if (l.Count == 0)
-            {
-                l = _cartoes.Where(c => c.Estado == Situacao.Fora && !c.Mod.SemArquivo).Select(c => c.Mod).ToList();
-                if (MessageBox.Show(this, T("Os mods instalados já estão em dia. Instalar também: ", "The installed mods are up to date. Also install: ") + string.Join(", ", l.Select(m => m.nome)) + "?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            }
-            Instalar(l);
-        }
-
-        void Remover(ModInfo m)
+        void Remover(Mod m)
         {
             if (MessageBox.Show(this, T("Remover ", "Remove ") + m.nome + T("? As configurações dele ficam guardadas.", "? Its settings will be kept."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             var j = _jogo; Rodar(T("Removendo...", "Removing..."), d => Mods.Remover(j, m, d), () => Falar(m.nome + T(" removido.", " removed.")));
         }
 
-        void Desbloquear(ModInfo m)
+        void Desbloquear()
         {
             if (MessageBox.Show(this, T("Isto troca o seu progresso e as suas conquistas do OPERATOR por um save com missões e itens de desafio liberados.\n\nSeus equipamentos salvos não mudam, e uma cópia da pasta Saves é guardada antes. O jogo pode marcar o save como alterado e desligar placares e conquistas.\n\nContinuar?", "This replaces your OPERATOR progress and achievements with a save that has missions and challenge items unlocked.\n\nYour saved loadouts do not change, and a copy of the Saves folder is made first. The game may flag the save as modified and turn off leaderboards and achievements.\n\nContinue?"),
                 Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             var j = _jogo; string copia = null;
-            Rodar(T("Desbloqueando...", "Unlocking..."), d => copia = BrasilEB.Desbloquear(j, m, d), () => { Falar(T("Pronto. Cópia dos saves: ", "Done. Copy of your saves: ") + copia); });
+            Rodar(T("Desbloqueando...", "Unlocking..."), d => copia = BrasilEB.Desbloquear(j), () => { Falar(T("Pronto. Cópia dos saves: ", "Done. Copy of your saves: ") + copia); });
         }
 
-        void DotNet(List<int> quais)
+        void DotNet(List<int> quais, Action depois = null)
         {
             if (MessageBox.Show(this, T("Instalar o .NET ", "Install .NET ") + string.Join(T(" e o .NET ", " and .NET "), quais) + T(" (Runtime x64) agora?\n\nO Windows baixa e instala direto da Microsoft pelo winget, e pode pedir permissão.", " (Runtime x64) now?\n\nWindows downloads and installs it straight from Microsoft using winget, and may ask for permission."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Rodar(T("Instalando o .NET...", "Installing .NET..."), d =>
@@ -451,7 +423,7 @@ namespace OperatorModTool
                         throw new Aviso(T("O .NET ", ".NET ") + v + T(" não foi instalado automaticamente. Abri a página da Microsoft: em \".NET Runtime\", baixe o instalador Windows x64, instale e volte aqui.", " was not installed automatically. The Microsoft page is now open: under \".NET Runtime\", download the Windows x64 installer, install it and come back here."));
                     }
                 }
-            }, () => Falar(T("O .NET foi instalado.", ".NET was installed.")));
+            }, () => { Falar(T("O .NET foi instalado.", ".NET was installed.")); if (depois != null) depois(); });
         }
 
         void EscolherPasta()
@@ -468,16 +440,25 @@ namespace OperatorModTool
         void MontarMenu()
         {
             _menu.Items.Clear();
-            _menu.Items.Add(T("Procurar atualizações", "Check for updates"), null, (s, e) => Carregar());
             _menu.Items.Add(T("Trocar a pasta do jogo...", "Change the game folder..."), null, (s, e) => EscolherPasta());
             if (_jogo != null)
             {
                 _menu.Items.Add(T("Abrir a pasta do jogo", "Open the game folder"), null, (s, e) => Abrir(_jogo.Raiz));
-                if (_cat != null) _menu.Items.Add(T("Instalar de um ZIP...", "Install from a ZIP..."), null, (s, e) => EscolherZip());
-                if (_cat != null) _menu.Items.Add(T("Reinstalar o MelonLoader...", "Reinstall MelonLoader..."), null, (s, e) => ReporCarregador());
+                _menu.Items.Add(T("Instalar de um ZIP...", "Install from a ZIP..."), null, (s, e) => EscolherZip());
+                _menu.Items.Add(T("Limpar o jogo...", "Clean the game..."), null, (s, e) => Limpar());
+                _menu.Items.Add(T("Reinstalar o MelonLoader...", "Reinstall MelonLoader..."), null, (s, e) => ReporCarregador());
             }
             _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add(T("Página do projeto", "Project page"), null, (s, e) => Abrir(Catalogo.Pagina));
+            _menu.Items.Add(T("Página do projeto", "Project page"), null, (s, e) => Abrir("https://github.com/Gb5sZ/Operator-Mod-Tool"));
+        }
+
+        void Limpar()
+        {
+            if (MessageBox.Show(this, T("Deixar o OPERATOR sem nenhum mod?\n\nSaem todos os mods, inclusive os que não foram instalados por aqui, o MelonLoader e as configurações dos mods (pasta UserData). As pastas Mods, Plugins, UserLibs e UserData vão para a Lixeira. O Brasil EB é desfeito com os arquivos originais guardados.\n\nSeus saves não mudam.",
+                "Leave OPERATOR with no mods at all?\n\nThis removes every mod, including those not installed from here, MelonLoader and the mods' settings (UserData folder). The Mods, Plugins, UserLibs and UserData folders go to the Recycle Bin. Brasil EB is undone using the saved original files.\n\nYour saves do not change."),
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            var j = _jogo;
+            Rodar(T("Limpando o jogo...", "Cleaning the game..."), d => Mods.Limpar(j, d), () => Falar(T("Pronto. O jogo está sem mods.", "Done. The game has no mods.")));
         }
 
         void ReporCarregador()
@@ -485,8 +466,8 @@ namespace OperatorModTool
             var falta = Carregador.FaltaDotNet(_jogo); if (!Carregador.TemDotNet(8) && !falta.Contains(8)) falta.Add(8);
             if (falta.Count > 0) { DotNet(falta); return; }
             if (MessageBox.Show(this, T("Reinstalar o MelonLoader? Use se o jogo parou de carregar os mods, por exemplo depois de uma atualização.\n\nSeus mods e configurações ficam. A próxima abertura do jogo demora alguns minutos.", "Reinstall MelonLoader? Use this if the game stopped loading mods, for example after an update.\n\nYour mods and settings stay. The next launch of the game takes a few minutes."), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            var j = _jogo; var c = _cat;
-            Rodar(T("Reinstalando o MelonLoader...", "Reinstalling MelonLoader..."), d => Carregador.Instalar(j, c.carregador, d), () => Falar(T("MelonLoader reinstalado. A próxima abertura do jogo demora alguns minutos.", "MelonLoader reinstalled. The next launch of the game takes a few minutes.")));
+            var j = _jogo;
+            Rodar(T("Reinstalando o MelonLoader...", "Reinstalling MelonLoader..."), d => Carregador.Instalar(j, d), () => Falar(T("MelonLoader reinstalado. A próxima abertura do jogo demora alguns minutos.", "MelonLoader reinstalled. The next launch of the game takes a few minutes.")));
         }
     }
 }
