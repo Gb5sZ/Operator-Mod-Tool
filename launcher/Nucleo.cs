@@ -1,0 +1,332 @@
+// Operator Mod Tool - instalador dos mods da equipe para o OPERATOR
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace OperatorModTool
+{
+    /// Problema esperado, com texto pronto para a pessoa ler.
+    public class Aviso : Exception { public Aviso(string t) : base(t) { } }
+
+    public delegate void Andamento(string texto, double fracao);     // fracao < 0: sem medida
+
+    // ---- catalogo publicado no GitHub ----
+
+    public class Parte { public string url { get; set; } public string sha256 { get; set; } public long tam { get; set; } }
+
+    public class ModInfo
+    {
+        public string id { get; set; }
+        public string nome { get; set; }
+        public string autor { get; set; }
+        public string versao { get; set; }
+        public string descricao { get; set; }
+        public string novidades { get; set; }
+        public string tipo { get; set; }                // "dll" ou "brasileb"
+        public string arquivo { get; set; }             // nome do .dll em Mods
+        public List<Parte> partes { get; set; }
+        public Dictionary<string, string> antigas { get; set; }     // sha256 -> versao, para dizer qual esta instalada
+        public long Tamanho { get { return partes.Sum(p => p.tam); } }
+    }
+
+    public class CarregadorInfo { public string versao { get; set; } public List<Parte> partes { get; set; } }
+    public class LauncherInfo { public string versao { get; set; } public string pagina { get; set; } }
+
+    public class Catalogo
+    {
+        public int formato { get; set; }
+        public LauncherInfo launcher { get; set; }
+        public string jogoTestado { get; set; }         // sha256 do GameAssembly.dll
+        public CarregadorInfo carregador { get; set; }
+        public List<ModInfo> mods { get; set; }
+
+        public const string Endereco = "https://raw.githubusercontent.com/Gb5sZ/Operator-Mod-Tool/main/catalogo.json";
+        public const string Pagina = "https://github.com/Gb5sZ/Operator-Mod-Tool";
+
+        /// Catalogo de teste: caminho de um arquivo local. Sem isso, so o endereco oficial vale.
+        public static readonly string Teste = Environment.GetEnvironmentVariable("OMT_CATALOGO");
+
+        public static Catalogo Ler(string texto)
+        {
+            Catalogo c;
+            try { c = new JavaScriptSerializer { MaxJsonLength = 8 << 20 }.Deserialize<Catalogo>(texto); }
+            catch (Exception) { throw new Aviso("A lista de mods veio com defeito. Tente de novo em alguns minutos."); }
+            if (c == null || c.mods == null || c.carregador == null || c.carregador.partes == null) throw new Aviso("A lista de mods veio incompleta. Tente de novo em alguns minutos.");
+            if (c.formato > 1) throw new Aviso("Esta versão do Operator Mod Tool é antiga demais para a lista atual. Baixe a nova em " + Pagina);
+            foreach (var p in c.carregador.partes) Confere(p);
+            c.mods.RemoveAll(m => m == null || m.partes == null || m.partes.Count == 0);        // anunciado, mas ainda sem release
+            var ids = new HashSet<string>(); var nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in c.mods)
+            {
+                if (!Regex.IsMatch(m.id ?? "", "^[a-z0-9-]{1,40}$") || !ids.Add(m.id)
+                    || !Regex.IsMatch(m.versao ?? "", @"^\d+(\.\d+){1,3}$") || string.IsNullOrEmpty(m.nome)) throw new Aviso("A lista de mods tem um item inválido.");
+                if (m.tipo == "dll" && (!Regex.IsMatch(m.arquivo ?? "", @"^[A-Za-z0-9][A-Za-z0-9._-]{0,60}\.dll$") || m.partes.Count != 1 || !nomes.Add(m.arquivo))) throw new Aviso("A lista de mods tem um item inválido.");
+                foreach (var p in m.partes) Confere(p);
+            }
+            c.mods.RemoveAll(m => m.tipo != "dll" && m.tipo != "brasileb");       // tipo de uma versao futura
+            return c;
+        }
+
+        static void Confere(Parte p)
+        {
+            p.sha256 = (p.sha256 ?? "").ToLowerInvariant();
+            if (!Regex.IsMatch(p.sha256, "^[a-f0-9]{64}$") || p.tam <= 0 || (Teste == null && !(p.url ?? "").StartsWith("https://github.com/", StringComparison.Ordinal)))
+                throw new Aviso("A lista de mods tem um endereço inválido.");
+        }
+
+        public static Catalogo Buscar(out bool guardado)
+        {
+            guardado = false;
+            string copia = Path.Combine(Pastas.Dados, "catalogo.json");
+            if (Teste != null) return Ler(File.ReadAllText(Teste));
+            try
+            {
+                string t = Rede.Texto(Endereco + "?t=" + DateTime.UtcNow.Ticks);
+                var c = Ler(t);
+                File.WriteAllText(copia, t);
+                return c;
+            }
+            catch (Exception e) when (!(e is Aviso))
+            {
+                if (!File.Exists(copia)) throw new Aviso("Não consegui baixar a lista de mods. Confira a internet e clique em Tentar de novo.\n(" + Rede.Motivo(e) + ")");
+                guardado = true;
+                return Ler(File.ReadAllText(copia));
+            }
+        }
+    }
+
+    public static class Pastas
+    {
+        public static string Dados
+        {
+            get
+            {
+                string p = Environment.GetEnvironmentVariable("OMT_DADOS")
+                    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Operator Mod Tool");
+                Directory.CreateDirectory(p);
+                return p;
+            }
+        }
+        public static string Baixados { get { string p = Path.Combine(Dados, "baixados"); Directory.CreateDirectory(p); return p; } }
+    }
+
+    public static class Rede
+    {
+        static readonly HttpClient _c = Criar();
+        static HttpClient Criar()
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var c = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("OperatorModTool");
+            return c;
+        }
+
+        public static string Motivo(Exception e) { while (e.InnerException != null) e = e.InnerException; return e.Message; }
+
+        public static string Texto(string url)
+        {
+            using (var t = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+            using (var r = _c.GetAsync(url, t.Token).GetAwaiter().GetResult())
+            { r.EnsureSuccessStatusCode(); return r.Content.ReadAsStringAsync().GetAwaiter().GetResult(); }
+        }
+
+        /// Baixa e confere pelo SHA-256. O que ja foi baixado e esta certo e reaproveitado.
+        public static string Trazer(Parte p, string nome, Andamento diz)
+        {
+            string fim = Path.Combine(Pastas.Baixados, p.sha256.Substring(0, 24) + ".dat");
+            if (File.Exists(fim) && new FileInfo(fim).Length == p.tam && Motor.Sha(fim) == p.sha256) return fim;
+            string tmp = fim + ".parcial";
+            Exception erro = null;
+            for (int vez = 0; vez < 3; vez++)
+            {
+                try
+                {
+                    if (vez > 0) Thread.Sleep(1500 * vez);
+                    if (Catalogo.Teste != null && File.Exists(p.url)) File.Copy(p.url, tmp, true);
+                    else Baixar(p, nome, tmp, diz);
+                    if (Motor.Sha(tmp) != p.sha256) throw new IOException("o arquivo chegou diferente do publicado");
+                    if (File.Exists(fim)) File.Delete(fim);
+                    File.Move(tmp, fim);
+                    return fim;
+                }
+                catch (Exception e) { erro = e; try { File.Delete(tmp); } catch { } }
+            }
+            throw new Aviso("Não consegui baixar " + nome + ". Nada foi alterado no jogo.\nConfira a internet e tente de novo.\n(" + Motivo(erro) + ")");
+        }
+
+        static void Baixar(Parte p, string nome, string tmp, Andamento diz)
+        {
+            using (var espera = new CancellationTokenSource(TimeSpan.FromSeconds(40)))
+            using (var r = _c.GetAsync(p.url, HttpCompletionOption.ResponseHeadersRead, espera.Token).GetAwaiter().GetResult())
+            {
+                r.EnsureSuccessStatusCode();
+                using (var de = r.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                using (var para = File.Create(tmp))
+                {
+                    var b = new byte[128 * 1024]; long feito = 0; var relogio = Stopwatch.StartNew(); long ultimo = -1000;
+                    while (true)
+                    {
+                        espera.CancelAfter(TimeSpan.FromSeconds(40));          // conta de novo a cada pedaco
+                        int n = de.ReadAsync(b, 0, b.Length, espera.Token).GetAwaiter().GetResult();
+                        if (n <= 0) break;
+                        para.Write(b, 0, n); feito += n;
+                        if (feito > p.tam) throw new IOException("o arquivo e maior que o esperado");
+                        if (relogio.ElapsedMilliseconds - ultimo > 100)
+                        { ultimo = relogio.ElapsedMilliseconds; diz("Baixando " + nome + ": " + Mb(feito) + " de " + Mb(p.tam), (double)feito / p.tam); }
+                    }
+                }
+            }
+        }
+
+        public static string Mb(long n) { return n < 1 << 20 ? Math.Max(1, n / 1024) + " KB" : (n / 1048576.0).ToString("0.0") + " MB"; }
+
+        /// Apaga downloads que a lista atual nao usa mais.
+        public static void Limpar(Catalogo c)
+        {
+            var usa = new HashSet<string>(c.mods.SelectMany(m => m.partes).Concat(c.carregador.partes).Select(p => p.sha256.Substring(0, 24) + ".dat"));
+            foreach (var f in Directory.GetFiles(Pastas.Baixados)) if (!usa.Contains(Path.GetFileName(f))) try { File.Delete(f); } catch { }
+        }
+    }
+
+    // ---- o jogo ----
+
+    public class Jogo
+    {
+        public const string Appid = "1913370";
+        public readonly string Raiz;
+        public Jogo(string raiz) { Raiz = raiz; }
+        public string Em(string rel) { return Path.Combine(Raiz, rel); }
+        public string Mods { get { return Em("Mods"); } }
+
+        public static bool Serve(string p)
+        {
+            try { return !string.IsNullOrEmpty(p) && File.Exists(Path.Combine(p, "OPERATOR.exe")) && File.Exists(Path.Combine(p, "GameAssembly.dll")); }
+            catch { return false; }
+        }
+
+        static string Lembrete { get { return Path.Combine(Pastas.Dados, "pasta-do-jogo.txt"); } }
+        public static void Lembrar(string p) { try { File.WriteAllText(Lembrete, p); } catch { } }
+
+        public static string Achar()
+        {
+            try { if (File.Exists(Lembrete)) { string l = File.ReadAllText(Lembrete).Trim(); if (Serve(l)) return l; } } catch { }
+            var steam = new List<string>();
+            foreach (var k in new[] { @"HKEY_CURRENT_USER\Software\Valve\Steam|SteamPath", @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam|InstallPath", @"HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam|InstallPath" })
+                try { var a = k.Split('|'); var v = Registry.GetValue(a[0], a[1], null) as string; if (!string.IsNullOrEmpty(v)) steam.Add(v.Replace('/', '\\')); } catch { }
+            foreach (var s in steam)
+            {
+                var libs = new List<string> { s };
+                try
+                {
+                    string v = Path.Combine(s, "steamapps", "libraryfolders.vdf");
+                    if (File.Exists(v)) foreach (Match m in Regex.Matches(File.ReadAllText(v), "\"path\"\\s+\"([^\"]+)\"")) libs.Add(m.Groups[1].Value.Replace(@"\\", @"\"));
+                }
+                catch { }
+                foreach (var l in libs) { string g = Path.Combine(l, "steamapps", "common", "OPERATOR"); if (Serve(g)) return g; }
+            }
+            return null;
+        }
+
+        public bool Aberto
+        {
+            get
+            {
+                try { return Process.GetProcessesByName("OPERATOR").Length > 0; } catch { return false; }
+            }
+        }
+        public void ExigirFechado() { if (Aberto) throw new Aviso("Feche o OPERATOR e tente de novo."); }
+
+        /// Todo codigo de mod que o jogo compara entre os jogadores da sala.
+        public List<string> Codigos()
+        {
+            var l = new List<string>();
+            foreach (var n in new[] { "Mods", "Plugins", "UserLibs" })
+                if (Directory.Exists(Em(n))) l.AddRange(Directory.GetFiles(Em(n), "*.dll", SearchOption.AllDirectories));
+            return l;
+        }
+
+        /// Codigo curto para comparar com os colegas: igual quando os mods sao os mesmos, nas mesmas versoes.
+        public string Conjunto()
+        {
+            var linhas = Codigos().Select(f => f.Substring(Raiz.Length).TrimStart('\\', '/').Replace('\\', '/').ToLowerInvariant() + "|" + Motor.Sha(f)).ToList();
+            string eb = BrasilEB.Instalada(this);
+            if (eb != null) linhas.Add("brasileb|" + eb);
+            if (linhas.Count == 0) return null;
+            linhas.Sort(StringComparer.Ordinal);
+            using (var s = SHA256.Create())
+            {
+                var h = s.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", linhas)));
+                const string abc = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; string r = "";
+                for (int i = 0; i < 6; i++) r += (i == 3 ? "-" : "") + abc[h[i] % abc.Length];
+                return r;
+            }
+        }
+    }
+
+    public enum Situacao { Fora, Antigo, EmDia }
+
+    public static class Mods
+    {
+        public static Situacao Ver(Jogo j, ModInfo m, out string versao)
+        {
+            versao = null;
+            if (m.tipo == "brasileb")
+            {
+                versao = BrasilEB.Instalada(j);
+                return versao == null ? Situacao.Fora : versao == m.versao ? Situacao.EmDia : Situacao.Antigo;
+            }
+            string f = Path.Combine(j.Mods, m.arquivo);
+            if (!File.Exists(f)) return Situacao.Fora;
+            string sha = Motor.Sha(f);
+            if (sha == m.partes[0].sha256) { versao = m.versao; return Situacao.EmDia; }
+            if (m.antigas == null || !m.antigas.TryGetValue(sha, out versao)) versao = "?";
+            return Situacao.Antigo;
+        }
+
+        public static void Instalar(Jogo j, Catalogo c, ModInfo m, Andamento diz)
+        {
+            j.ExigirFechado();
+            if (m.tipo == "brasileb") { BrasilEB.Instalar(j, m, diz); return; }
+            string de = Rede.Trazer(m.partes[0], m.nome, diz);       // baixa tudo antes de mexer no jogo
+            Carregador.Garantir(j, c.carregador, diz);
+            diz("Instalando " + m.nome + "...", -1);
+            Directory.CreateDirectory(j.Mods);
+            string alvo = Path.Combine(j.Mods, m.arquivo), novo = alvo + ".novo";
+            j.ExigirFechado();
+            File.WriteAllBytes(novo, File.ReadAllBytes(de));
+            if (File.Exists(alvo)) File.Delete(alvo);
+            File.Move(novo, alvo);
+            Thread.Sleep(300);
+            if (!File.Exists(alvo) || Motor.Sha(alvo) != m.partes[0].sha256)
+                throw new Aviso("O arquivo " + m.arquivo + " sumiu ou mudou logo depois de copiado. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise a equipe para reportarmos o engano.");
+        }
+
+        public static void Remover(Jogo j, ModInfo m, Andamento diz)
+        {
+            j.ExigirFechado();
+            diz("Removendo " + m.nome + "...", -1);
+            if (m.tipo == "brasileb") { BrasilEB.Remover(j, diz); return; }
+            string f = Path.Combine(j.Mods, m.arquivo);
+            if (File.Exists(f)) File.Delete(f);
+            Carregador.TirarSeSobrou(j);
+        }
+
+        /// Arquivos em Mods que nao sao desta lista: quem nao os tiver nao entra na mesma sala.
+        public static List<string> Estranhos(Jogo j, Catalogo c)
+        {
+            var nossos = new HashSet<string>(c.mods.Where(m => m.arquivo != null).Select(m => m.arquivo), StringComparer.OrdinalIgnoreCase);
+            return j.Codigos().Select(Path.GetFileName).Where(n => !nossos.Contains(n)).ToList();
+        }
+    }
+}

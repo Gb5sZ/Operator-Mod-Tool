@@ -1,0 +1,76 @@
+name: Publicar
+# Release com a tag <mod>-<versao> (ex.: strobe-0.4.0) e o ZIP da equipe anexado: atualiza o catalogo.
+# Release com a tag launcher-<versao>: compila o Operator Mod Tool e anexa o .exe.
+on:
+  release:
+    types: [published]
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+env:
+  TAG: ${{ github.event.release.tag_name }}
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  mod:
+    if: ${{ !startsWith(github.event.release.tag_name, 'launcher-') && !startsWith(github.event.release.tag_name, 'carregador-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: Atualizar o catalogo
+        env:
+          TEXTO: ${{ github.event.release.body }}
+        run: |
+          set -euo pipefail
+          id="${TAG%-*}"; versao="${TAG##*-}"
+          mkdir /tmp/pacote /tmp/saida
+          gh release download "$TAG" --dir /tmp/pacote --pattern '*.zip' --pattern '*.dll'
+          shopt -s nullglob; arquivos=(/tmp/pacote/*)
+          if [ "${#arquivos[@]}" -ne 1 ]; then echo "Anexe exatamente um ZIP ou uma DLL a release (achei ${#arquivos[@]})."; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # duas releases ao mesmo tempo: refaz em cima do catalogo mais novo
+          for vez in 1 2 3 4 5 6; do
+            git fetch -q origin main; git reset -q --hard origin/main
+            python3 ferramentas/publicar.py "$id" "$versao" "${arquivos[0]}" "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" /tmp/saida "$TEXTO"
+            [ "$vez" = 1 ] && gh release upload "$TAG" /tmp/saida/* --clobber
+            git add -A catalogo.json; if [ -f partes-brasileb.json ]; then git add partes-brasileb.json; fi
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m "$id $versao"
+            if git push -q origin HEAD:main; then exit 0; fi
+            sleep $((vez * 3))
+          done
+          echo "Nao consegui gravar o catalogo."; exit 1
+  launcher:
+    if: ${{ startsWith(github.event.release.tag_name, 'launcher-') }}
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: Compilar
+        run: |
+          set -euo pipefail
+          versao="${TAG#launcher-}"
+          [[ "$versao" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag invalida"; exit 1; }
+          dotnet build launcher/OperatorModTool.csproj -c Release -p:Version="$versao" -o saida
+          sha256sum saida/OperatorModTool.exe
+      - uses: actions/attest-build-provenance@v2
+        with: { subject-path: saida/OperatorModTool.exe }
+      - name: Anexar e avisar os launchers antigos
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" saida/OperatorModTool.exe --clobber
+          git fetch -q origin main; git reset -q --hard origin/main
+          python - <<'P'
+          import json, os
+          c = json.load(open("catalogo.json", encoding="utf-8"))
+          c["launcher"]["versao"] = os.environ["TAG"][len("launcher-"):]
+          with open("catalogo.json", "w", encoding="utf-8", newline="\n") as f:
+              json.dump(c, f, ensure_ascii=False, indent=1); f.write("\n")
+          P
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalogo.json
+          git diff --cached --quiet || { git commit -m "$TAG"; git push origin HEAD:main; }

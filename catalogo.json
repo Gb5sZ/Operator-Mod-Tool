@@ -1,0 +1,114 @@
+{
+ "formato": 1,
+ "launcher": {
+  "versao": "1.0.0",
+  "pagina": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/latest"
+ },
+ "jogoTestado": "9000042c6a77f11624f68df4458e77f05119a24a29ba35635ccaf3b84eed5a45",
+ "carregador": {
+  "versao": "0.7.5",
+  "partes": [
+   {
+    "url": "https://github.com/LavaGang/MelonLoader/releases/download/v0.7.5/MelonLoader.x64.zip",
+    "sha256": "d9907a43f57b8301e5564273e06c143b2acff10df1dfa3722f07ef7ad628e9fc",
+    "tam": 23726868
+   },
+   {
+    "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/carregador-0.7.5/gerador-cpp2il.zip",
+    "sha256": "0bc7c38bac2a09ca9edc5a05d078909cdcdf52c473c7ee0c19646619ba47a538",
+    "tam": 9608142
+   }
+  ]
+ },
+ "mods": [
+  {
+   "id": "aliados",
+   "nome": "Aliados",
+   "autor": "Gb5sZ",
+   "versao": "1.6.0",
+   "tipo": "dll",
+   "arquivo": "Aliados.dll",
+   "descricao": "Trate, arraste e reviva aliados abatidos no co-op. X puxa, V trata e revive, J vira o corpo, Home esconde a interface.",
+   "partes": [
+    {
+     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/aliados-1.6.0/Aliados.dll",
+     "sha256": "91e6bac958c6180bf16e3b6d390b9075dbe00e49a17bb80dcdb8ae6172641eb9",
+     "tam": 800768
+    }
+   ],
+   "novidades": "o corpo dos abatidos aparece no replay."
+  },
+  {
+   "id": "ia",
+   "nome": "Mod de IA",
+   "autor": "Joba",
+   "versao": "0.9.0",
+   "tipo": "dll",
+   "arquivo": "OperatorAI.dll",
+   "descricao": "Inimigos mais espertos: usam cobertura, flanqueiam, dão fogo de apoio, recuam quando a moral cai e se ofuscam com a lanterna.",
+   "partes": [
+    {
+     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/ia-0.9.0/OperatorAI.dll",
+     "sha256": "2d1a072476d8fa89031fe54191166697412b2d1bc1ad4ebc56ee7261fb58015b",
+     "tam": 83968
+    }
+   ],
+   "novidades": ""
+  },
+  {
+   "id": "strobe",
+   "nome": "Strobe da lanterna",
+   "autor": "Joba",
+   "versao": "0.3.0",
+   "tipo": "dll",
+   "arquivo": "OperatorStrobe.dll",
+   "descricao": "A tecla L faz a lanterna piscar rápido. Atenção: luz piscando pode causar crises em quem tem epilepsia fotossensível.",
+   "partes": [
+    {
+     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/strobe-0.3.0/OperatorStrobe.dll",
+     "sha256": "48008fd2fe86c7f6cd4fd0bfa94acc2c1a82aaa271e646737223c8274de57917",
+     "tam": 23040
+    }
+   ],
+   "novidades": "o strobe aparece no replay."
+  },
+  {
+   "id": "ia2",
+   "nome": "Fuzil IMBEL IA2 5,56",
+   "autor": "Joba",
+   "versao": "0.1.0",
+   "tipo": "dll",
+   "arquivo": "OperatorIA2.dll",
+   "descricao": "Acrescenta o fuzil IA2 como arma nova, na parede de armas, logo acima do SCAR (MK16).",
+   "partes": [
+    {
+     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/ia2-0.1.0/OperatorIA2.dll",
+     "sha256": "a9b69a3a30314fafd5c0d0e50da9575e696086b4ec940d1472f793d11dc8bbdc",
+     "tam": 11245056
+    }
+   ],
+   "novidades": ""
+  },
+  {
+   "id": "brasileb",
+   "nome": "Brasil EB",
+   "autor": "Joba",
+   "versao": "1.9",
+   "tipo": "brasileb",
+   "descricao": "Camuflagens, coturnos e patches do EB, CFN e FAB, mais itens da ONU. Tudo entra como opção nova. Precisa de 2 GB livres.",
+   "partes": [
+    {
+     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/brasileb-1.9/brasileb-dados-1.9.zip",
+     "sha256": "acb010ecd6326722febba700bdc4594a41aa788f6ea08ed3e464ffac6a21e0b7",
+     "tam": 349272761
+    },
+    {
+     "url": "https://github.com/Gb5sZ/Operator-Mod-Tool/releases/download/brasileb-1.9/brasileb-indice-1.9.zip",
+     "sha256": "e2a6aabebc6c6765a39b61360f77d3e30c1ae2667615cc596f6cd320df40a8db",
+     "tam": 28440
+    }
+   ],
+   "novidades": "22 escudos de OMs no EB DOM e arco MALDITA no EB Semicircular."
+  }
+ ]
+}

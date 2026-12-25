@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+
+namespace OperatorModTool
+{
+    /// MelonLoader: baixado da pagina oficial dele, mais o gerador (Cpp2IL) publicado pela equipe.
+    public static class Carregador
+    {
+        // marcas deixadas por este programa e pelos instaladores .bat antigos
+        const string Marca = "instalado-pelo-pacote.txt", MarcaAliados = "instalado_pelo_aliados.txt";
+
+        static string Pasta(Jogo j) { return j.Em("MelonLoader"); }
+        static string Ligador(Jogo j) { return j.Em("winhttp.dll"); }
+        static bool Nosso(Jogo j) { return File.Exists(Path.Combine(Pasta(j), Marca)) || File.Exists(Path.Combine(Pasta(j), MarcaAliados)); }
+        public static bool Gerado(Jogo j) { return File.Exists(Path.Combine(Pasta(j), "Il2CppAssemblies", "Assembly-CSharp.dll")); }
+
+        public static string Versao(Jogo j)
+        {
+            string m = Path.Combine(Pasta(j), "net6", "MelonLoader.dll");
+            try { return File.Exists(m) ? FileVersionInfo.GetVersionInfo(m).FileVersion : null; } catch { return null; }
+        }
+
+        /// Verdadeiro se o que esta na pasta do jogo serve para rodar os mods.
+        public static bool Pronto(Jogo j)
+        {
+            Version v;
+            return File.Exists(Ligador(j)) && Version.TryParse(Versao(j) ?? "", out v) && v >= new Version(0, 7, 5) && (Nosso(j) || Gerado(j));
+        }
+
+        public static bool TemDotNet(int qual)
+        {
+            string pf = Environment.GetEnvironmentVariable("OMT_DOTNET") ?? Path.Combine(Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet");
+            string p = Path.Combine(pf, "shared", "Microsoft.NETCore.App");
+            return Directory.Exists(p) && Directory.GetDirectories(p, qual + ".*").Length > 0;
+        }
+
+        /// O MelonLoader roda no .NET 6; o gerador dele, usado na primeira abertura, roda no 8.
+        public static List<int> FaltaDotNet(Jogo j)
+        {
+            var l = new List<int>();
+            if (!TemDotNet(6)) l.Add(6);
+            if (!TemDotNet(8) && !(j != null && Gerado(j))) l.Add(8);
+            return l;
+        }
+
+        public static void Garantir(Jogo j, CarregadorInfo info, Andamento diz)
+        {
+            if (Pronto(j)) return;
+            if (Directory.Exists(j.Em("BepInEx"))) throw new Aviso("Já existe outro carregador de mods (BepInEx) na pasta do jogo. Dois juntos travam o jogo, então nada foi alterado.");
+            if (Directory.Exists(Pasta(j)) && !Nosso(j))
+                throw new Aviso("Já existe um MelonLoader neste jogo, mas ele está incompleto, antigo ou nunca abriu com o OPERATOR. Nada foi alterado.\nPara trocar pelo da equipe, use Mais > Reinstalar o MelonLoader.");
+            if (!Directory.Exists(Pasta(j)) && File.Exists(Ligador(j)))
+                throw new Aviso("Já existe um winhttp.dll de outro programa na pasta do jogo. Nada foi alterado.");
+            Instalar(j, info, diz);
+        }
+
+        /// Troca a pasta inteira. Mods e configuracoes ficam em outras pastas e nao sao tocados.
+        public static void Instalar(Jogo j, CarregadorInfo info, Andamento diz)
+        {
+            j.ExigirFechado();
+            var zips = info.partes.Select(p => Rede.Trazer(p, "o MelonLoader", diz)).ToList();
+            diz("Instalando o MelonLoader " + info.versao + "...", -1);
+            string t = j.Em("_carregador_temp"), velho = j.Em("_carregador_antigo");
+            Apagar(t); Apagar(velho);
+            try
+            {
+                foreach (var z in zips) Extrair(z, t);
+                string w = Path.Combine(t, "winhttp.dll"), ml = Path.Combine(t, "MelonLoader");
+                if (!File.Exists(w) || !File.Exists(Path.Combine(ml, "net6", "MelonLoader.dll")))
+                    throw new Aviso("Faltou arquivo do MelonLoader depois de extrair. Quase sempre é o antivírus.\nAbra o histórico de proteção dele, veja o nome da ameaça e avise a equipe.");
+                File.WriteAllText(Path.Combine(ml, Marca), Motor.Sha(w).ToUpperInvariant());
+                j.ExigirFechado();
+                if (File.Exists(Ligador(j))) File.Delete(Ligador(j));
+                if (Directory.Exists(Pasta(j))) Directory.Move(Pasta(j), velho);
+                try { Directory.Move(ml, Pasta(j)); }
+                catch { if (Directory.Exists(velho) && !Directory.Exists(Pasta(j))) Directory.Move(velho, Pasta(j)); throw; }
+                File.Move(w, Ligador(j));                            // por ultimo: e ele que liga o carregador
+            }
+            finally { Apagar(t); Apagar(velho); }
+        }
+
+        static void Extrair(string zip, string para)
+        {
+            string raiz = Path.GetFullPath(para) + Path.DirectorySeparatorChar;
+            using (var z = ZipFile.OpenRead(zip))
+                foreach (var e in z.Entries)
+                {
+                    string f = Path.GetFullPath(Path.Combine(para, e.FullName.Replace('\\', '/')));
+                    if (!f.StartsWith(raiz, StringComparison.OrdinalIgnoreCase)) throw new Aviso("O pacote do carregador é inválido.");
+                    if (e.FullName.EndsWith("/") || e.FullName.EndsWith("\\")) { Directory.CreateDirectory(f); continue; }
+                    Directory.CreateDirectory(Path.GetDirectoryName(f));
+                    e.ExtractToFile(f, true);
+                }
+        }
+
+        /// Sem nenhum mod, tira o carregador que nos mesmos colocamos.
+        public static void TirarSeSobrou(Jogo j)
+        {
+            if (!Nosso(j) || j.Codigos().Count > 0) return;
+            if (File.Exists(Ligador(j))) File.Delete(Ligador(j));
+            Apagar(Pasta(j));
+            foreach (var n in new[] { "Mods", "Plugins", "UserLibs" })
+                if (Directory.Exists(j.Em(n)) && !Directory.EnumerateFileSystemEntries(j.Em(n)).Any()) Directory.Delete(j.Em(n));
+        }
+
+        static void Apagar(string p) { if (Directory.Exists(p)) Directory.Delete(p, true); }
+    }
+}
