@@ -109,12 +109,12 @@ namespace OperatorModTool
             try { rede = DaRede(out guardado); }
             catch (Aviso) when (junto != null) { rede = null; guardado = false; }
             if (rede == null) return Juntar(junto, Importados.Lista());
-            if (junto != null) rede = Juntar(rede, junto.mods);
+            if (junto != null) rede = Juntar(rede, junto.mods, false);
             return Juntar(rede, Importados.Lista());
         }
 
         /// Fica com a versao mais nova de cada mod. Empate: vale a segunda lista, que ja esta no PC.
-        public static Catalogo Juntar(Catalogo c, List<ModInfo> outros)
+        public static Catalogo Juntar(Catalogo c, List<ModInfo> outros, bool importados = true)
         {
             foreach (var m in outros)
             {
@@ -123,7 +123,7 @@ namespace OperatorModTool
                 var a = c.mods[i];
                 if (new Version(m.versao) < new Version(a.versao)) { Lembra(a, m); continue; }
                 Lembra(m, a);
-                m.nome = a.nome; m.descricao = a.descricao;                 // no idioma de agora
+                if (importados) { m.nome = a.nome; m.descricao = a.descricao; }        // no idioma de agora
                 if (string.IsNullOrEmpty(m.novidades) && m.versao == a.versao) m.novidades = a.novidades;
                 c.mods[i] = m;
             }
