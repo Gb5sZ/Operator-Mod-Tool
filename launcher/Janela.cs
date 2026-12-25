@@ -182,6 +182,9 @@ namespace OperatorModTool
             {
                 if (_ocupado && MessageBox.Show(this, "Uma instalação está em andamento. Fechar agora pode deixá-la pela metade. Fechar mesmo assim?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) e.Cancel = true;
             };
+            AllowDrop = true;
+            DragEnter += (s, e) => e.Effect = !_ocupado && _cat != null && _jogo != null && Zips(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            DragDrop += (s, e) => { var z = Zips(e.Data); BeginInvoke((Action)(() => Importar(z))); };
             Shown += (s, e) => { string p = Jogo.Achar(); if (p != null) _jogo = new Jogo(p); Carregar(); };
             Atualizar();
         }
@@ -197,19 +200,25 @@ namespace OperatorModTool
             Rodar("Buscando a lista de mods...", d => novo = Catalogo.Buscar(out guardado), () =>
             {
                 _cat = novo; _guardado = guardado;
-                foreach (var c in _cartoes) c.Dispose();
-                _cartoes.Clear(); _lista.Controls.Clear();
-                foreach (var m in _cat.mods)
-                {
-                    var c = new Cartao(m, S, _forte); var mm = m;
-                    c.Fazer.Click += (s, e) => Instalar(new[] { mm });
-                    c.Tirar.Click += (s, e) => Remover(mm);
-                    if (c.Extra != null) c.Extra.Click += (s, e) => Desbloquear(mm);
-                    _cartoes.Add(c); _lista.Controls.Add(c);
-                }
+                Montar();
                 try { Rede.Limpar(_cat); } catch { }
-                Falar(_guardado ? "Sem internet: usando a última lista baixada." : "");
+                Falar(_guardado ? "Sem internet: usando a última lista baixada." : "Mod novo? Arraste o ZIP dele para esta janela.");
             });
+        }
+
+        void Montar()
+        {
+            _lista.Controls.Clear();
+            foreach (var c in _cartoes) c.Dispose();
+            _cartoes.Clear();
+            foreach (var m in _cat.mods)
+            {
+                var c = new Cartao(m, S, _forte); var mm = m;
+                c.Fazer.Click += (s, e) => Instalar(new[] { mm });
+                c.Tirar.Click += (s, e) => Remover(mm);
+                if (c.Extra != null) c.Extra.Click += (s, e) => Desbloquear(mm);
+                _cartoes.Add(c); _lista.Controls.Add(c);
+            }
         }
 
         /// Tarefa fora da janela, uma por vez.
@@ -340,6 +349,31 @@ namespace OperatorModTool
             });
         }
 
+        static string[] Zips(IDataObject d)
+        {
+            var f = d.GetData(DataFormats.FileDrop) as string[];
+            return f == null ? new string[0] : f.Where(x => x.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)).ToArray();
+        }
+
+        /// ZIPs da equipe arrastados para a janela: guarda e ja instala.
+        void Importar(string[] zips)
+        {
+            if (zips.Length == 0 || _cat == null || _jogo == null) return;
+            var c = _cat; var ids = new List<string>();
+            Rodar("Lendo o ZIP...", d => { foreach (var z in zips) ids.Add(Importados.Trazer(z, c, d).id); }, () =>
+            {
+                Catalogo.Juntar(_cat, Importados.Lista());
+                Montar(); Atualizar();
+                Instalar(_cat.mods.Where(m => ids.Contains(m.id)));
+            });
+        }
+
+        void EscolherZip()
+        {
+            using (var d = new OpenFileDialog { Title = "Escolha o ZIP do mod", Filter = "ZIP do mod|*.zip", Multiselect = true })
+                if (d.ShowDialog(this) == DialogResult.OK) Importar(d.FileNames);
+        }
+
         void InstalarTudo()
         {
             bool algum = _cartoes.Any(c => c.Estado != Situacao.Fora);
@@ -408,6 +442,7 @@ namespace OperatorModTool
             if (_jogo != null)
             {
                 _menu.Items.Add("Abrir a pasta do jogo", null, (s, e) => Abrir(_jogo.Raiz));
+                if (_cat != null) _menu.Items.Add("Instalar de um ZIP...", null, (s, e) => EscolherZip());
                 if (_cat != null) _menu.Items.Add("Reinstalar o MelonLoader...", null, (s, e) => ReporCarregador());
             }
             _menu.Items.Add(new ToolStripSeparator());

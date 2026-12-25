@@ -51,7 +51,11 @@ namespace OperatorModTool
             readonly List<ZipArchive> _z = new List<ZipArchive>();
             readonly Dictionary<string, ZipArchiveEntry> _e = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
             public Pacote(IEnumerable<string> zips)
-            { foreach (var f in zips) { var z = ZipFile.OpenRead(f); _z.Add(z); foreach (var e in z.Entries) if (e.Name.Length > 0) _e[e.FullName] = e; } }
+            { foreach (var f in zips) { var z = ZipFile.OpenRead(f); _z.Add(z); foreach (var e in z.Entries) if (e.Name.Length > 0)
+              {   // aceita o ZIP da equipe, com tudo dentro de .../dados/
+                  string n = e.FullName.Replace('\\', '/'); int i = n.LastIndexOf("dados/", StringComparison.OrdinalIgnoreCase);
+                  _e[i >= 0 ? n.Substring(i + 6) : n] = e;
+              } } }
             public ZipArchiveEntry Pega(string nome)
             { ZipArchiveEntry e; if (!_e.TryGetValue(nome, out e)) throw new Aviso("O pacote Brasil EB está incompleto (" + nome + "). Nada foi alterado."); return e; }
             public string[] Linhas(string nome) { using (var r = new StreamReader(Pega(nome).Open())) return r.ReadToEnd().Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries); }

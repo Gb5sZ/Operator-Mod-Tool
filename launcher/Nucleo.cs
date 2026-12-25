@@ -88,8 +88,47 @@ namespace OperatorModTool
         public static Catalogo Buscar(out bool guardado)
         {
             guardado = false;
+            if (Teste != null) return Juntar(Ler(File.ReadAllText(Teste)), Importados.Lista());
+            Catalogo junto = null;
+            string perto = Path.Combine(Pastas.Pacotes, "catalogo.json");         // veio no mesmo ZIP do programa
+            if (File.Exists(perto)) try { junto = Ler(File.ReadAllText(perto)); } catch (Aviso) { }
+            Catalogo rede;
+            try { rede = DaRede(out guardado); }
+            catch (Aviso) when (junto != null) { rede = null; guardado = false; }
+            if (rede == null) return Juntar(junto, Importados.Lista());
+            if (junto != null) rede = Juntar(rede, junto.mods);
+            return Juntar(rede, Importados.Lista());
+        }
+
+        /// Fica com a versao mais nova de cada mod. Empate: vale a segunda lista, que ja esta no PC.
+        public static Catalogo Juntar(Catalogo c, List<ModInfo> outros)
+        {
+            foreach (var m in outros)
+            {
+                int i = c.mods.FindIndex(x => x.id == m.id);
+                if (i < 0) { c.mods.Add(m); continue; }
+                var a = c.mods[i];
+                if (new Version(m.versao) < new Version(a.versao)) { Lembra(a, m); continue; }
+                Lembra(m, a);
+                if (string.IsNullOrEmpty(m.descricao)) m.descricao = a.descricao;
+                if (string.IsNullOrEmpty(m.novidades) && m.versao == a.versao) m.novidades = a.novidades;
+                c.mods[i] = m;
+            }
+            return c;
+        }
+
+        static void Lembra(ModInfo novo, ModInfo velho)
+        {
+            if (novo.tipo != "dll" || velho.tipo != "dll" || velho.versao == novo.versao) return;
+            if (novo.antigas == null) novo.antigas = new Dictionary<string, string>();
+            novo.antigas[velho.partes[0].sha256] = velho.versao;
+            if (velho.antigas != null) foreach (var kv in velho.antigas) if (!novo.antigas.ContainsKey(kv.Key)) novo.antigas[kv.Key] = kv.Value;
+        }
+
+        static Catalogo DaRede(out bool guardado)
+        {
+            guardado = false;
             string copia = Path.Combine(Pastas.Dados, "catalogo.json");
-            if (Teste != null) return Ler(File.ReadAllText(Teste));
             try
             {
                 string t = Rede.Texto(Endereco + "?t=" + DateTime.UtcNow.Ticks);
@@ -118,6 +157,9 @@ namespace OperatorModTool
                 return p;
             }
         }
+        /// Pasta "pacotes", ao lado do programa: mods que vieram junto no ZIP.
+        public static string Pacotes { get { return Environment.GetEnvironmentVariable("OMT_PACOTES") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pacotes"); } }
+        public static string Importados { get { string p = Path.Combine(Dados, "importados"); Directory.CreateDirectory(p); return p; } }
         public static string Baixados { get { string p = Path.Combine(Dados, "baixados"); Directory.CreateDirectory(p); return p; } }
     }
 
@@ -144,6 +186,12 @@ namespace OperatorModTool
         /// Baixa e confere pelo SHA-256. O que ja foi baixado e esta certo e reaproveitado.
         public static string Trazer(Parte p, string nome, Andamento diz)
         {
+            foreach (var aqui in new[] { Path.Combine(Pastas.Importados, p.sha256.Substring(0, 24) + ".dat"), Path.Combine(Pastas.Pacotes, Path.GetFileName(p.url ?? "x")) })
+                if (File.Exists(aqui) && new FileInfo(aqui).Length == p.tam)
+                {
+                    diz("Conferindo " + nome + "...", -1);
+                    if (Motor.Sha(aqui) == p.sha256) return aqui;
+                }
             string fim = Path.Combine(Pastas.Baixados, p.sha256.Substring(0, 24) + ".dat");
             if (File.Exists(fim) && new FileInfo(fim).Length == p.tam && Motor.Sha(fim) == p.sha256) return fim;
             string tmp = fim + ".parcial";
@@ -162,7 +210,7 @@ namespace OperatorModTool
                 }
                 catch (Exception e) { erro = e; try { File.Delete(tmp); } catch { } }
             }
-            throw new Aviso("Não consegui baixar " + nome + ". Nada foi alterado no jogo.\nConfira a internet e tente de novo.\n(" + Motivo(erro) + ")");
+            throw new Aviso("Não consegui baixar " + nome + ". Nada foi alterado no jogo.\n" + (Directory.Exists(Pastas.Pacotes) ? "Confira a internet e tente de novo." : "Se você abriu o programa de dentro do ZIP, extraia o ZIP inteiro para uma pasta e abra de lá.") + "\n(" + Motivo(erro) + ")");
         }
 
         static void Baixar(Parte p, string nome, string tmp, Andamento diz)

@@ -4,7 +4,7 @@ Instala, atualiza e remove os mods da equipe para o OPERATOR, sem `.bat`.
 
 ## Baixar
 
-Pegue o `OperatorModTool.exe` na [versão mais recente](https://github.com/Gb5sZ/Operator-Mod-Tool/releases?q=launcher). Não precisa instalar: abra e clique em **Instalar tudo**.
+Extraia o ZIP que a equipe distribui, abra o **Operator Mod Tool** e clique em **Instalar tudo**. Para atualizar um mod, arraste o ZIP novo dele para a janela.
 
 - Windows 10 ou 11 e o OPERATOR na Steam.
 - Os mods precisam do .NET 6 e do .NET 8, gratuitos, da Microsoft. O programa avisa se faltar e instala pelo winget, se você aceitar.
@@ -14,12 +14,12 @@ Pegue o `OperatorModTool.exe` na [versão mais recente](https://github.com/Gb5sZ
 
 ## O que ele faz no seu PC
 
-- Baixa só desta página e da página oficial do [MelonLoader](https://github.com/LavaGang/MelonLoader), e confere cada arquivo pelo SHA-256.
+- Usa os mods da pasta `pacotes`, que vem no ZIP, ou baixa desta página. Confere cada arquivo pelo SHA-256.
 - Coloca o MelonLoader 0.7.5 e as DLLs em `Mods`, na pasta do jogo. O Brasil EB também troca arquivos do jogo, com cópia dos originais em `_BrasilEB_backup`. Remover devolve os originais.
 - Guarda os downloads em `%LOCALAPPDATA%\Operator Mod Tool`.
 - Não fica rodando, não inicia com o Windows, não pede senha e não envia dados.
 
-O `.exe` é compilado pelo GitHub a partir deste código. Para conferir: `gh attestation verify OperatorModTool.exe --repo Gb5sZ/Operator-Mod-Tool`.
+O `.exe` das releases é compilado pelo GitHub a partir deste código. Para conferir: `gh attestation verify OperatorModTool.exe --repo Gb5sZ/Operator-Mod-Tool`.
 
 ## Se o antivírus reclamar
 
