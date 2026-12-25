@@ -34,7 +34,12 @@ jobs:
           for vez in 1 2 3 4 5 6; do
             git fetch -q origin main; git reset -q --hard origin/main
             python3 ferramentas/publicar.py "$id" "$versao" "${arquivos[0]}" "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" /tmp/saida "$TEXTO"
-            [ "$vez" = 1 ] && gh release upload "$TAG" /tmp/saida/* --clobber
+            if [ "$vez" = 1 ]; then
+              gh release upload "$TAG" /tmp/saida/* --clobber
+              # o ZIP com os .bat ja foi aproveitado: fica so o que o programa baixa
+              nome="$(basename "${arquivos[0]}")"
+              if [ ! -e "/tmp/saida/$nome" ]; then gh release delete-asset "$TAG" "$nome" --yes; fi
+            fi
             git add -A catalogo.json; if [ -f partes-brasileb.json ]; then git add partes-brasileb.json; fi
             if git diff --cached --quiet; then exit 0; fi
             git commit -q -m "$id $versao"

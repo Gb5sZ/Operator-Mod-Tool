@@ -28,7 +28,7 @@ O programa ainda não tem assinatura digital paga, então o Windows pode mostrar
 ## Para a equipe: lançar uma versão
 
 1. Em **Releases > Draft a new release**, crie a tag `mod-versão`. Os mods são `aliados`, `ia`, `strobe`, `ia2` e `brasileb`. Exemplo: `strobe-0.4.0`.
-2. Anexe o mesmo ZIP que você já monta, ou só a DLL. Um arquivo só.
+2. Anexe o mesmo ZIP que você já monta, ou só a DLL. Um arquivo só. O ZIP é trocado pelos arquivos que o programa usa.
 3. Escreva a novidade em uma frase no texto da release e publique.
 
 Em um ou dois minutos o catálogo se atualiza, e quem abrir o programa vê o botão **Atualizar**.
