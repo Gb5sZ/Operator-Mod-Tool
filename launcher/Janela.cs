@@ -139,7 +139,18 @@ namespace OperatorModTool
         }
     }
 
-    class Rolagem : Panel { public Rolagem() { DoubleBuffered = true; AutoScroll = true; } }
+    class Rolagem : Panel
+    {
+        public Rolagem() { DoubleBuffered = true; AutoScroll = true; }
+        // sem isto a lista pula quando um botao e desligado e o foco muda de lugar
+        protected override Point ScrollToControl(Control c)
+        {
+            var r = RectangleToClient(c.RectangleToScreen(c.ClientRectangle));
+            return r.Top >= 0 && r.Bottom <= ClientSize.Height || !_tecla ? AutoScrollPosition : base.ScrollToControl(c);
+        }
+        bool _tecla;
+        public void PorTecla(bool sim) { _tecla = sim; }
+    }
 
     public class Janela : Form
     {
@@ -175,7 +186,7 @@ namespace OperatorModTool
             _jogar.Click += (s, e) => Abrir("steam://rungameid/" + Jogo.Appid);
             _mais.Click += (s, e) => { MontarMenu(); _menu.Show(_mais, new Point(0, _mais.Height)); };
             _acao.Click += (s, e) => { if (_aoClicar != null) _aoClicar(); };
-            _copiar.Click += (s, e) => { try { Clipboard.SetText(_conjunto); Falar("Código copiado. Quem tiver o mesmo código entra na mesma sala."); } catch { } };
+            _copiar.Click += (s, e) => { try { Clipboard.SetText(_conjunto); Falar("Código copiado. Quem tem o mesmo código está com os mesmos mods."); } catch { } };
             Resize += (s, e) => Arrumar();
             Activated += (s, e) => { if (!_ocupado && _cat != null) Atualizar(); };
             FormClosing += (s, e) =>
@@ -187,6 +198,22 @@ namespace OperatorModTool
             DragDrop += (s, e) => { var z = Zips(e.Data); BeginInvoke((Action)(() => Importar(z))); };
             Shown += (s, e) => { string p = Jogo.Achar(); if (p != null) _jogo = new Jogo(p); Carregar(); };
             Atualizar();
+        }
+
+        protected override bool ProcessDialogKey(Keys k)
+        {
+            _lista.PorTecla(true);
+            try { return base.ProcessDialogKey(k); } finally { _lista.PorTecla(false); }
+        }
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
+        [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string a, string b);
+
+        /// Barra de titulo e rolagem escuras, onde o Windows souber fazer.
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try { int sim = 1; DwmSetWindowAttribute(Handle, 20, ref sim, 4); SetWindowTheme(_lista.Handle, "DarkMode_Explorer", null); } catch { }
         }
 
         void Falar(string t) { _fala.Text = t; }
@@ -264,7 +291,7 @@ namespace OperatorModTool
                 c.Mostrar(e, v, livre);
                 if (e != Situacao.EmDia) falta++;
             }
-            _tudo.Enabled = livre && falta > 0; _tudo.Text = _cartoes.Count > 0 && falta == 0 ? "Tudo em dia" : _cartoes.Any(c => c.Estado != Situacao.Fora) ? "Atualizar tudo" : "Instalar tudo";
+            _tudo.Enabled = livre && falta > 0; _tudo.Text = _cartoes.Count > 0 && falta == 0 ? "Tudo em dia" : _cartoes.Any(c => c.Estado == Situacao.Antigo) ? "Atualizar tudo" : "Instalar tudo";
             _jogar.Enabled = !_ocupado; _mais.Enabled = !_ocupado;
             if (!_ocupado) { Faixa(); Codigo(); }
             Arrumar();
@@ -294,7 +321,7 @@ namespace OperatorModTool
         void Codigo()
         {
             try { _conjunto = _jogo != null ? _jogo.Conjunto() : null; } catch { _conjunto = null; }
-            _codigo.Text = _conjunto != null ? "Código dos seus mods: " + _conjunto + "   (igual ao dos colegas = mesma sala)" : "";
+            _codigo.Text = _conjunto != null ? "Código dos seus mods: " + _conjunto + "   (igual ao dos colegas = mesmos mods)" : "";
             _copiar.Visible = _conjunto != null;
         }
 

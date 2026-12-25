@@ -10,7 +10,7 @@ Extraia o ZIP que a equipe distribui, abra o **Operator Mod Tool** e clique em *
 - Os mods precisam do .NET 6 e do .NET 8, gratuitos, da Microsoft. O programa avisa se faltar e instala pelo winget, se você aceitar.
 - Na primeira abertura depois de instalar, o jogo demora alguns minutos e mostra uma janela preta com texto. É normal, não feche.
 
-**Co-op:** todos precisam dos mesmos mods, nas mesmas versões. Compare o "Código dos seus mods", no rodapé do programa: código igual, mesma sala.
+**Co-op:** todos precisam dos mesmos mods, nas mesmas versões. Compare o "Código dos seus mods", no rodapé do programa: código igual, mesmos mods.
 
 ## O que ele faz no seu PC
 
