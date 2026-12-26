@@ -1,19 +1,37 @@
 # Operator Mod Tool
 
-*English: a small installer for OPERATOR (MelonLoader) mods. Drag a mod's ZIP into the window and it is installed. The program is in English on non-Portuguese Windows. See `README.txt` in the download.*
+[![Operator Mod Tool](imagens/capa.png)](https://www.nexusmods.com/operator/mods/322)
 
-Instala mods do OPERATOR (MelonLoader) a partir do ZIP: arraste para a janela e pronto. Também remove mods e deixa o jogo limpo.
+**Versão atual: 1.1.1. [Baixar no Nexus Mods](https://www.nexusmods.com/operator/mods/322)** · [English](#english)
 
-- Vem vazio e não conhece nenhum mod de antemão. A lista mostra só o que você instalou por ele.
-- Aceita o ZIP de qualquer mod do MelonLoader, a DLL solta e o pacote Brasil EB.
-- Windows 10 ou 11 e o OPERATOR na Steam. Os mods precisam do .NET 6 e do .NET 8, gratuitos; se faltar, o programa oferece instalar pelo winget.
-- **Co-op:** todos precisam dos mesmos mods. Compare o "Código dos seus mods" no rodapé.
+Instala mods de OPERATOR feitos para o MelonLoader. Arraste o ZIP do mod para a janela e pronto: ele instala o mod e o MelonLoader. Também atualiza, remove e deixa o jogo limpo. Vem vazio: baixe cada mod separado.
+
+## Como usar
+
+1. Baixe o Operator Mod Tool e extraia o ZIP dele inteiro para uma pasta. Só o `.exe` não funciona.
+2. Feche o OPERATOR e abra o programa.
+3. Arraste o ZIP de cada mod para a janela. **Os mods não precisam ser extraídos.**
+4. Abra o jogo. A primeira vez demora mais, precisa de internet e mostra uma janela preta. Não feche.
+
+Precisa de Windows 10 ou 11, do OPERATOR na Steam e do .NET 6 e 8, gratuitos. Se o .NET faltar, o programa avisa e oferece instalar.
+
+## Multiplayer: todos com o mesmo código
+
+**O código dos mods tem que ser igual para todos da sala.** Ele aparece no rodapé, em "Código dos seus mods". Se estiver diferente, alguém tem um mod a mais, a menos ou em outra versão.
 
 ## O que ele faz no seu PC
 
-- Coloca o MelonLoader 0.7.5 (que vem junto) e os mods na pasta do jogo. O Brasil EB também troca arquivos do jogo, com cópia dos originais em `_BrasilEB_backup`. Remover devolve os originais.
-- **Mais > Limpar o jogo** tira todos os mods. As pastas dos mods vão para a Lixeira.
-- Não usa a internet, exceto para instalar o .NET. Não fica rodando, não inicia com o Windows e não envia dados.
+- Coloca o MelonLoader 0.7.5, que vem no download, e os mods na pasta do jogo. O pacote Brasil EB também troca arquivos do jogo, com cópia dos originais em `_BrasilEB_backup`. Remover devolve os originais.
+- **Mais > Limpar o jogo** tira todos os mods e o MelonLoader. As pastas dos mods vão para a Lixeira. Seus saves ficam.
+- O programa só usa a internet para instalar o .NET, se você aceitar. Não envia dados, não inicia com o Windows e não fica rodando.
+
+## Se der problema
+
+- **BepInEx:** não funciona junto. Se ele estiver na pasta do jogo, o programa não altera nada.
+- **"O Windows protegeu o computador":** aparece porque o programa não tem assinatura digital. Só continue se baixou do link acima.
+- **O antivírus acusou uma ameaça:** não desligue o antivírus. Um engano pode ser reportado em [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission).
+- **Erro 0x800711C7:** quase sempre é o Controle Inteligente de Aplicativos do Windows 11, que barra arquivos sem assinatura e não permite liberar um programa só. Desligar reduz a proteção do PC inteiro e pode ser difícil de desfazer, então a escolha é sua. Em PC de empresa ou escola, fale com o responsável.
+- **Outro erro:** abra uma [issue](https://github.com/Gb5sZ/Operator-Mod-Tool/issues) com um print e o arquivo `MelonLoader\Latest.log`, da pasta do jogo.
 
 ## Para quem faz mods
 
@@ -23,11 +41,18 @@ Nome e versão saem do `MelonInfo` da DLL. Para mostrar nome e descrição melho
 { "nome": "Meu mod", "nomeEn": "My mod", "versao": "1.0.0", "dll": "MeuMod.dll", "descricao": "O que faz.", "descricaoEn": "What it does." }
 ```
 
-DLLs em pastas `Plugins` ou `UserLibs` dentro do ZIP vão para as pastas de mesmo nome no jogo.
+DLLs em pastas `Plugins` ou `UserLibs` dentro do ZIP vão para as pastas de mesmo nome no jogo. DLL solta também é aceita.
 
-## Se o antivírus reclamar
+## English
 
-O programa não tem assinatura digital, então o Windows pode avisar ou acusar um engano. Não desligue o antivírus. O engano pode ser reportado em [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/wdsi/filesubmission).
+**[Download 1.1.1 from Nexus Mods](https://www.nexusmods.com/operator/mods/322).** An installer for OPERATOR mods made for MelonLoader. The program runs in English on any non-Portuguese Windows.
+
+1. Extract the whole Operator Mod Tool ZIP to a folder. The `.exe` alone will not work.
+2. Close OPERATOR and open the program.
+3. Drag each mod's ZIP into the window. **Do not extract the mods.** MelonLoader is installed with your first mod.
+4. Open the game. The first launch takes longer, needs internet and shows a black window. Do not close it.
+
+**Multiplayer:** everyone in the room needs the same mod code, shown at the bottom of the window. It does not work together with BepInEx. More help in [README.txt](pacote/README.txt).
 
 ## Créditos e licenças
 

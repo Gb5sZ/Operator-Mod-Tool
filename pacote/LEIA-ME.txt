@@ -1,0 +1,63 @@
+OPERATOR MOD TOOL 1.1.1
+=======================
+
+O programa vem vazio e serve para qualquer mod do MelonLoader. Baixe separado
+o ZIP de cada mod que quiser usar.
+
+COMO USAR
+1. Extraia o ZIP do programa inteiro para uma pasta.
+2. Feche o OPERATOR.
+3. Abra "Operator Mod Tool" e arraste para a janela o ZIP de cada mod.
+   Nao precisa extrair o ZIP do mod. Pode arrastar varios de uma vez.
+4. Abra o jogo. A primeira vez demora alguns minutos e precisa de internet.
+   Uma janela preta aparece com texto correndo: e normal, nao feche.
+
+A lista mostra so o que voce instalou por aqui. Ja tinha mods instalados de
+outro jeito? Arraste o ZIP deles: o programa troca pelo do ZIP e passa a
+mostrar na lista.
+
+DEIXAR O JOGO SEM MODS
+Mais > Limpar o jogo. Tira todos os mods e o MelonLoader. Seus saves ficam.
+
+ATUALIZAR UM MOD
+Arraste o ZIP da versao nova para a janela.
+
+CO-OP
+O jogo compara os mods de cada jogador. Compare o "Codigo dos seus mods",
+no rodape do programa: codigo igual = mesmos mods, nas mesmas versoes.
+
+PRECISA TER
+- Windows 10 ou 11 e o OPERATOR na Steam.
+- .NET 6 e .NET 8, gratuitos, da Microsoft. Se faltar, o programa avisa e
+  instala pelo winget, se voce aceitar.
+
+SE O WINDOWS AVISAR
+O programa e novo e nao tem assinatura digital, entao pode aparecer "O
+Windows protegeu o seu PC". So continue se baixou o ZIP da pagina oficial do
+programa. Se o antivirus acusar uma ameaca, nao desligue ele: mande para quem
+fez o programa o nome que aparece em Seguranca do Windows > Historico de
+protecao.
+
+ERRO 0x800711C7 NA JANELA PRETA
+"Uma politica de Controle de Aplicativo bloqueou este arquivo". Quase sempre e
+o Controle Inteligente de Aplicativos do Windows 11, que barra arquivos sem
+assinatura. O Windows nao libera um programa so. Desligar reduz a protecao do
+PC inteiro e pode ser dificil de desfazer: a escolha e sua. Fica em Seguranca
+do Windows > Controle de aplicativos e do navegador. Em PC de empresa ou
+escola, fale com o responsavel.
+
+BEPINEX
+Nao funciona junto. Se ele estiver na pasta do jogo, o programa nao altera nada.
+
+O QUE ELE FAZ NO PC
+- Coloca o MelonLoader 0.7.5 e os mods na pasta do jogo. Nao usa a internet,
+  exceto para instalar o .NET se faltar. O Brasil EB troca
+  arquivos do jogo e guarda os originais em _BrasilEB_backup. Remover devolve.
+- Nao fica rodando, nao inicia com o Windows e nao envia dados.
+- Usa portugues no Windows em portugues e ingles nos outros idiomas.
+- Codigo aberto (GPL-3.0): https://github.com/Gb5sZ/Operator-Mod-Tool
+
+CREDITOS
+- Operator Mod Tool, por Gb5. Codigo escrito com ajuda de IA (Claude).
+- MelonLoader, de Lava Gang (Apache 2.0). Cpp2IL, de Sam Byass (MIT).
+Projeto nao oficial, sem ligacao com a VECTOR INTERACTIVE.
