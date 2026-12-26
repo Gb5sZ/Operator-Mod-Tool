@@ -31,7 +31,7 @@ O programa não tem assinatura digital, então o Windows pode avisar ou acusar u
 
 ## Créditos e licenças
 
-- Operator Mod Tool e Aliados: GPL-3.0-or-later. O Aliados é baseado no FireteamRoles, de ArchdukePierre (Operator Development Group); o código está em `mods/aliados`.
+- Operator Mod Tool, por Gb5: GPL-3.0-or-later. Código escrito com ajuda de IA (Claude).
 - [MelonLoader](https://github.com/LavaGang/MelonLoader), de Lava Gang (Apache 2.0). [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL), de Sam Byass (MIT).
 
 Projeto não oficial, sem ligação com a VECTOR INTERACTIVE.
