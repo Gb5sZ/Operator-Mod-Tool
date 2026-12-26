@@ -4,7 +4,7 @@
     <TargetFramework>net48</TargetFramework>
     <AssemblyName>OperatorModTool</AssemblyName>
     <RootNamespace>OperatorModTool</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>Operator Mod Tool</Product>
     <AssemblyTitle>Operator Mod Tool</AssemblyTitle>
     <Description>Instala mods do jogo OPERATOR a partir do ZIP</Description>

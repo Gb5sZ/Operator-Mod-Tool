@@ -171,7 +171,7 @@ namespace OperatorModTool
         public Janela()
         {
             using (var g = CreateGraphics()) _f = g.DpiX / 96f;
-            Text = "Operator Mod Tool 1.1.0"; BackColor = Cor.Fundo; ForeColor = Cor.Texto; AutoScaleMode = AutoScaleMode.None;
+            Text = "Operator Mod Tool 1.1.1"; BackColor = Cor.Fundo; ForeColor = Cor.Texto; AutoScaleMode = AutoScaleMode.None;
             Font = new Font("Segoe UI", 9.75f); _forte = new Font("Segoe UI Semibold", 12f);
             StartPosition = FormStartPosition.CenterScreen; DoubleBuffered = true;
             var tela = Screen.PrimaryScreen.WorkingArea;

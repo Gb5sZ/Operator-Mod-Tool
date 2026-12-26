@@ -17,7 +17,7 @@ namespace OperatorModTool
         static readonly string[,] Zips =
         {
             { "MelonLoader.x64.zip", "d9907a43f57b8301e5564273e06c143b2acff10df1dfa3722f07ef7ad628e9fc" },
-            { "gerador-cpp2il.zip", "0bc7c38bac2a09ca9edc5a05d078909cdcdf52c473c7ee0c19646619ba47a538" }
+            { "gerador-cpp2il.zip", "e5ea936e42e35b8bd74cdb0a3a7c138f37232e37c1374bf3781a7173a108baa1" }
         };
         // marcas deixadas por este programa e pelos instaladores .bat antigos
         const string Marca = "instalado-pelo-pacote.txt", MarcaAliados = "instalado_pelo_aliados.txt";
