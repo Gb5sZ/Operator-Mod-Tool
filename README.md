@@ -54,6 +54,23 @@ DLLs em pastas `Plugins` ou `UserLibs` dentro do ZIP vão para as pastas de mesm
 
 **Multiplayer:** everyone in the room needs the same mod code, shown at the bottom of the window. It does not work together with BepInEx. More help in [README.txt](pacote/README.txt).
 
+## Building / Compilar
+
+On Windows, with the .NET SDK installed / No Windows, com o SDK do .NET:
+
+```
+git clone https://github.com/Gb5sZ/Operator-Mod-Tool
+cd Operator-Mod-Tool
+dotnet build launcher/OperatorModTool.csproj -c Release -o saida
+```
+
+The result is `saida/OperatorModTool.exe` (.NET Framework 4.8). The download ships it as `Operator Mod Tool.exe`, next to the `carregador` folder. / O resultado é `saida/OperatorModTool.exe`. No download ele se chama `Operator Mod Tool.exe` e fica ao lado da pasta `carregador`, que tem:
+
+| Arquivo | Origem | SHA-256 |
+|---|---|---|
+| `MelonLoader.x64.zip` | [MelonLoader 0.7.5](https://github.com/LavaGang/MelonLoader/releases/tag/v0.7.5), oficial, sem mudança | `d9907a43f57b8301e5564273e06c143b2acff10df1dfa3722f07ef7ad628e9fc` |
+| `gerador-cpp2il.zip` | [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL/commit/aa09dc95ed7f4857b4e59b25835480bb63081cf6), compilado para .NET 8, sem dados de depuração (`ferramentas/limpar-depuracao.py`) | `e5ea936e42e35b8bd74cdb0a3a7c138f37232e37c1374bf3781a7173a108baa1` |
+
 ## Créditos e licenças
 
 - Operator Mod Tool, por Gb5: GPL-3.0-or-later. Código escrito com ajuda de IA (Claude).
